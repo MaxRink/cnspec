@@ -12,7 +12,7 @@ packs:
       - name: Mondoo, Inc
         email: hello@mondoo.com
     tags:
-      mondoo.com/platform: vmware,vmware-esxi
+      mondoo.com/platform: vmware,cloud
       mondoo.com/category: security
       mondoo.com/icon: vmware
     summary: Inventory VMware vCenter and ESXi hosts
@@ -43,11 +43,13 @@ packs:
             mql: |
               vsphere.datacenters { clusters }
           - uid: mondoo-vmware-asset-inventory-vcenter-vms
-            title: VMware vSphere VMs per Datacenters
+            title: VMware vSphere VMs per Datacenter
             docs:
               desc: Virtual machines per datacenter with guest OS state.
             mql: |
-              vsphere.datacenters { vms { name advancedSettings["guestInfo.detailed.data"] properties["guest"]["guestState"] } }
+              vsphere.datacenters {
+                vms { name advancedSettings["guestInfo.detailed.data"] properties["guest"]["guestState"] }
+              }
       - uid: mondoo-vmware-asset-inventory-esxi-system-group
         title: ESXi Host System
         filters: asset.platform == "vmware-esxi"

@@ -3,7 +3,7 @@
 policies:
   - uid: mondoo-exoscale-security
     name: Mondoo Exoscale Security
-    version: 1.0.0
+    version: 1.0.3
     license: BUSL-1.1
     tags:
       mondoo.com/category: security
@@ -11,6 +11,7 @@ policies:
       mondoo.com/icon: exoscale
     require:
       - provider: exoscale
+      - provider: terraform
     authors:
       - name: Mondoo, Inc.
         email: hello@mondoo.com
@@ -35,27 +36,33 @@ policies:
         Have suggestions for new checks in this policy? Visit our [cnspec repository](https://github.com/mondoohq/cnspec).
     groups:
       - title: Security Groups
+        filters: asset.platform == "exoscale-security-group" || asset.family.contains("terraform")
         checks:
           - uid: mondoo-exoscale-security-security-group-no-unrestricted-ssh
           - uid: mondoo-exoscale-security-security-group-no-unrestricted-rdp
           - uid: mondoo-exoscale-security-security-group-no-unrestricted-db-ports
           - uid: mondoo-exoscale-security-security-group-no-all-ports-open
       - title: Compute Instances
+        filters: asset.platform == "exoscale-compute-instance" || asset.family.contains("terraform")
         checks:
           - uid: mondoo-exoscale-security-compute-instance-secure-boot-enabled
           - uid: mondoo-exoscale-security-compute-instance-tpm-enabled
       - title: SKS Kubernetes Clusters
+        filters: asset.platform == "exoscale-sks-cluster" || asset.family.contains("terraform")
         checks:
           - uid: mondoo-exoscale-security-sks-cluster-auto-upgrade-enabled
           - uid: mondoo-exoscale-security-sks-cluster-audit-logging-enabled
       - title: Managed Databases (DBaaS)
+        filters: asset.platform == "exoscale-dbaas-service" || asset.family.contains("terraform")
         checks:
           - uid: mondoo-exoscale-security-dbaas-ip-filter-restricted
           - uid: mondoo-exoscale-security-dbaas-termination-protection-enabled
       - title: Key Management
+        filters: asset.platform == "exoscale-organization"
         checks:
           - uid: mondoo-exoscale-security-kms-key-rotation-enabled
       - title: Identity and Access
+        filters: asset.platform == "exoscale-organization"
         checks:
           - uid: mondoo-exoscale-security-iam-user-two-factor-enabled
           - uid: mondoo-exoscale-security-iam-api-key-not-owner-role
@@ -175,39 +182,45 @@ queries:
   - uid: mondoo-exoscale-security-security-group-no-unrestricted-ssh-exoscale
     filters: asset.platform == "exoscale-security-group"
     mql: |
-      exoscale.securityGroup.rules.none(direction == "ingress" && protocol == "tcp" && startPort <= 22 && endPort >= 22 && network.in(["0.0.0.0/0", "::/0"]))
+      exoscale.securityGroup.rules.none(
+        direction == "ingress" &&
+        protocol == "tcp" &&
+        startPort <= 22 &&
+        endPort >= 22 &&
+        network.in(["0.0.0.0/0", "::/0"])
+      )
   - uid: mondoo-exoscale-security-security-group-no-unrestricted-ssh-terraform-hcl
     filters: asset.platform == "terraform-hcl" && terraform.resources.contains(nameLabel == "exoscale_security_group_rule")
     mql: |
       terraform.resources("exoscale_security_group_rule").all(
         arguments['type'].downcase != "ingress" ||
-          arguments['protocol'] != null && arguments['protocol'].downcase != "tcp" ||
-          arguments['start_port'] > 22 ||
-          arguments['end_port'] < 22 ||
-          arguments['cidr'] == null ||
-          arguments['cidr'].notIn(["0.0.0.0/0", "::/0"])
+        arguments['protocol'] != null && arguments['protocol'].downcase != "tcp" ||
+        arguments['start_port'] > 22 ||
+        arguments['end_port'] < 22 ||
+        arguments['cidr'] == null ||
+        arguments['cidr'].notIn(["0.0.0.0/0", "::/0"])
       )
   - uid: mondoo-exoscale-security-security-group-no-unrestricted-ssh-terraform-plan
     filters: asset.platform == "terraform-plan" && terraform.plan.resourceChanges.contains(type == "exoscale_security_group_rule")
     mql: |
       terraform.plan.resourceChanges.where(type == "exoscale_security_group_rule").all(
         change.after['type'].downcase != "ingress" ||
-          change.after['protocol'] != null && change.after['protocol'].downcase != "tcp" ||
-          change.after['start_port'] > 22 ||
-          change.after['end_port'] < 22 ||
-          change.after['cidr'] == null ||
-          change.after['cidr'].notIn(["0.0.0.0/0", "::/0"])
+        change.after['protocol'] != null && change.after['protocol'].downcase != "tcp" ||
+        change.after['start_port'] > 22 ||
+        change.after['end_port'] < 22 ||
+        change.after['cidr'] == null ||
+        change.after['cidr'].notIn(["0.0.0.0/0", "::/0"])
       )
   - uid: mondoo-exoscale-security-security-group-no-unrestricted-ssh-terraform-state
     filters: asset.platform == "terraform-state" && terraform.state.resources.contains(type == "exoscale_security_group_rule")
     mql: |
       terraform.state.resources.where(type == "exoscale_security_group_rule").all(
         values['type'].downcase != "ingress" ||
-          values['protocol'] != null && values['protocol'].downcase != "tcp" ||
-          values['start_port'] > 22 ||
-          values['end_port'] < 22 ||
-          values['cidr'] == null ||
-          values['cidr'].notIn(["0.0.0.0/0", "::/0"])
+        values['protocol'] != null && values['protocol'].downcase != "tcp" ||
+        values['start_port'] > 22 ||
+        values['end_port'] < 22 ||
+        values['cidr'] == null ||
+        values['cidr'].notIn(["0.0.0.0/0", "::/0"])
       )
 
   - uid: mondoo-exoscale-security-security-group-no-unrestricted-rdp
@@ -323,39 +336,45 @@ queries:
   - uid: mondoo-exoscale-security-security-group-no-unrestricted-rdp-exoscale
     filters: asset.platform == "exoscale-security-group"
     mql: |
-      exoscale.securityGroup.rules.none(direction == "ingress" && protocol == "tcp" && startPort <= 3389 && endPort >= 3389 && network.in(["0.0.0.0/0", "::/0"]))
+      exoscale.securityGroup.rules.none(
+        direction == "ingress" &&
+        protocol == "tcp" &&
+        startPort <= 3389 &&
+        endPort >= 3389 &&
+        network.in(["0.0.0.0/0", "::/0"])
+      )
   - uid: mondoo-exoscale-security-security-group-no-unrestricted-rdp-terraform-hcl
     filters: asset.platform == "terraform-hcl" && terraform.resources.contains(nameLabel == "exoscale_security_group_rule")
     mql: |
       terraform.resources("exoscale_security_group_rule").all(
         arguments['type'].downcase != "ingress" ||
-          arguments['protocol'] != null && arguments['protocol'].downcase != "tcp" ||
-          arguments['start_port'] > 3389 ||
-          arguments['end_port'] < 3389 ||
-          arguments['cidr'] == null ||
-          arguments['cidr'].notIn(["0.0.0.0/0", "::/0"])
+        arguments['protocol'] != null && arguments['protocol'].downcase != "tcp" ||
+        arguments['start_port'] > 3389 ||
+        arguments['end_port'] < 3389 ||
+        arguments['cidr'] == null ||
+        arguments['cidr'].notIn(["0.0.0.0/0", "::/0"])
       )
   - uid: mondoo-exoscale-security-security-group-no-unrestricted-rdp-terraform-plan
     filters: asset.platform == "terraform-plan" && terraform.plan.resourceChanges.contains(type == "exoscale_security_group_rule")
     mql: |
       terraform.plan.resourceChanges.where(type == "exoscale_security_group_rule").all(
         change.after['type'].downcase != "ingress" ||
-          change.after['protocol'] != null && change.after['protocol'].downcase != "tcp" ||
-          change.after['start_port'] > 3389 ||
-          change.after['end_port'] < 3389 ||
-          change.after['cidr'] == null ||
-          change.after['cidr'].notIn(["0.0.0.0/0", "::/0"])
+        change.after['protocol'] != null && change.after['protocol'].downcase != "tcp" ||
+        change.after['start_port'] > 3389 ||
+        change.after['end_port'] < 3389 ||
+        change.after['cidr'] == null ||
+        change.after['cidr'].notIn(["0.0.0.0/0", "::/0"])
       )
   - uid: mondoo-exoscale-security-security-group-no-unrestricted-rdp-terraform-state
     filters: asset.platform == "terraform-state" && terraform.state.resources.contains(type == "exoscale_security_group_rule")
     mql: |
       terraform.state.resources.where(type == "exoscale_security_group_rule").all(
         values['type'].downcase != "ingress" ||
-          values['protocol'] != null && values['protocol'].downcase != "tcp" ||
-          values['start_port'] > 3389 ||
-          values['end_port'] < 3389 ||
-          values['cidr'] == null ||
-          values['cidr'].notIn(["0.0.0.0/0", "::/0"])
+        values['protocol'] != null && values['protocol'].downcase != "tcp" ||
+        values['start_port'] > 3389 ||
+        values['end_port'] < 3389 ||
+        values['cidr'] == null ||
+        values['cidr'].notIn(["0.0.0.0/0", "::/0"])
       )
 
   - uid: mondoo-exoscale-security-security-group-no-unrestricted-db-ports
@@ -475,264 +494,324 @@ queries:
   - uid: mondoo-exoscale-security-security-group-no-unrestricted-db-ports-exoscale
     filters: asset.platform == "exoscale-security-group"
     mql: |
-      exoscale.securityGroup.rules.none(direction == "ingress" && protocol == "tcp" && startPort <= 3306 && endPort >= 3306 && network.in(["0.0.0.0/0", "::/0"]))
-      exoscale.securityGroup.rules.none(direction == "ingress" && protocol == "tcp" && startPort <= 5432 && endPort >= 5432 && network.in(["0.0.0.0/0", "::/0"]))
-      exoscale.securityGroup.rules.none(direction == "ingress" && protocol == "tcp" && startPort <= 1433 && endPort >= 1433 && network.in(["0.0.0.0/0", "::/0"]))
-      exoscale.securityGroup.rules.none(direction == "ingress" && protocol == "tcp" && startPort <= 1521 && endPort >= 1521 && network.in(["0.0.0.0/0", "::/0"]))
-      exoscale.securityGroup.rules.none(direction == "ingress" && protocol == "tcp" && startPort <= 6379 && endPort >= 6379 && network.in(["0.0.0.0/0", "::/0"]))
-      exoscale.securityGroup.rules.none(direction == "ingress" && protocol == "tcp" && startPort <= 27017 && endPort >= 27017 && network.in(["0.0.0.0/0", "::/0"]))
-      exoscale.securityGroup.rules.none(direction == "ingress" && protocol == "tcp" && startPort <= 9200 && endPort >= 9200 && network.in(["0.0.0.0/0", "::/0"]))
-      exoscale.securityGroup.rules.none(direction == "ingress" && protocol == "tcp" && startPort <= 9092 && endPort >= 9092 && network.in(["0.0.0.0/0", "::/0"]))
-      exoscale.securityGroup.rules.none(direction == "ingress" && protocol == "tcp" && startPort <= 5984 && endPort >= 5984 && network.in(["0.0.0.0/0", "::/0"]))
-      exoscale.securityGroup.rules.none(direction == "ingress" && protocol == "tcp" && startPort <= 11211 && endPort >= 11211 && network.in(["0.0.0.0/0", "::/0"]))
+      exoscale.securityGroup.rules.none(
+        direction == "ingress" &&
+        protocol == "tcp" &&
+        startPort <= 3306 &&
+        endPort >= 3306 &&
+        network.in(["0.0.0.0/0", "::/0"])
+      )
+      exoscale.securityGroup.rules.none(
+        direction == "ingress" &&
+        protocol == "tcp" &&
+        startPort <= 5432 &&
+        endPort >= 5432 &&
+        network.in(["0.0.0.0/0", "::/0"])
+      )
+      exoscale.securityGroup.rules.none(
+        direction == "ingress" &&
+        protocol == "tcp" &&
+        startPort <= 1433 &&
+        endPort >= 1433 &&
+        network.in(["0.0.0.0/0", "::/0"])
+      )
+      exoscale.securityGroup.rules.none(
+        direction == "ingress" &&
+        protocol == "tcp" &&
+        startPort <= 1521 &&
+        endPort >= 1521 &&
+        network.in(["0.0.0.0/0", "::/0"])
+      )
+      exoscale.securityGroup.rules.none(
+        direction == "ingress" &&
+        protocol == "tcp" &&
+        startPort <= 6379 &&
+        endPort >= 6379 &&
+        network.in(["0.0.0.0/0", "::/0"])
+      )
+      exoscale.securityGroup.rules.none(
+        direction == "ingress" &&
+        protocol == "tcp" &&
+        startPort <= 27017 &&
+        endPort >= 27017 &&
+        network.in(["0.0.0.0/0", "::/0"])
+      )
+      exoscale.securityGroup.rules.none(
+        direction == "ingress" &&
+        protocol == "tcp" &&
+        startPort <= 9200 &&
+        endPort >= 9200 &&
+        network.in(["0.0.0.0/0", "::/0"])
+      )
+      exoscale.securityGroup.rules.none(
+        direction == "ingress" &&
+        protocol == "tcp" &&
+        startPort <= 9092 &&
+        endPort >= 9092 &&
+        network.in(["0.0.0.0/0", "::/0"])
+      )
+      exoscale.securityGroup.rules.none(
+        direction == "ingress" &&
+        protocol == "tcp" &&
+        startPort <= 5984 &&
+        endPort >= 5984 &&
+        network.in(["0.0.0.0/0", "::/0"])
+      )
+      exoscale.securityGroup.rules.none(
+        direction == "ingress" &&
+        protocol == "tcp" &&
+        startPort <= 11211 &&
+        endPort >= 11211 &&
+        network.in(["0.0.0.0/0", "::/0"])
+      )
   - uid: mondoo-exoscale-security-security-group-no-unrestricted-db-ports-terraform-hcl
     filters: asset.platform == "terraform-hcl" && terraform.resources.contains(nameLabel == "exoscale_security_group_rule")
     mql: |
       terraform.resources("exoscale_security_group_rule").all(
         arguments['type'].downcase != "ingress" ||
-          arguments['protocol'] != null && arguments['protocol'].downcase != "tcp" ||
-          arguments['start_port'] > 3306 ||
-          arguments['end_port'] < 3306 ||
-          arguments['cidr'] == null ||
-          arguments['cidr'].notIn(["0.0.0.0/0", "::/0"])
+        arguments['protocol'] != null && arguments['protocol'].downcase != "tcp" ||
+        arguments['start_port'] > 3306 ||
+        arguments['end_port'] < 3306 ||
+        arguments['cidr'] == null ||
+        arguments['cidr'].notIn(["0.0.0.0/0", "::/0"])
       )
       terraform.resources("exoscale_security_group_rule").all(
         arguments['type'].downcase != "ingress" ||
-          arguments['protocol'] != null && arguments['protocol'].downcase != "tcp" ||
-          arguments['start_port'] > 5432 ||
-          arguments['end_port'] < 5432 ||
-          arguments['cidr'] == null ||
-          arguments['cidr'].notIn(["0.0.0.0/0", "::/0"])
+        arguments['protocol'] != null && arguments['protocol'].downcase != "tcp" ||
+        arguments['start_port'] > 5432 ||
+        arguments['end_port'] < 5432 ||
+        arguments['cidr'] == null ||
+        arguments['cidr'].notIn(["0.0.0.0/0", "::/0"])
       )
       terraform.resources("exoscale_security_group_rule").all(
         arguments['type'].downcase != "ingress" ||
-          arguments['protocol'] != null && arguments['protocol'].downcase != "tcp" ||
-          arguments['start_port'] > 1433 ||
-          arguments['end_port'] < 1433 ||
-          arguments['cidr'] == null ||
-          arguments['cidr'].notIn(["0.0.0.0/0", "::/0"])
+        arguments['protocol'] != null && arguments['protocol'].downcase != "tcp" ||
+        arguments['start_port'] > 1433 ||
+        arguments['end_port'] < 1433 ||
+        arguments['cidr'] == null ||
+        arguments['cidr'].notIn(["0.0.0.0/0", "::/0"])
       )
       terraform.resources("exoscale_security_group_rule").all(
         arguments['type'].downcase != "ingress" ||
-          arguments['protocol'] != null && arguments['protocol'].downcase != "tcp" ||
-          arguments['start_port'] > 1521 ||
-          arguments['end_port'] < 1521 ||
-          arguments['cidr'] == null ||
-          arguments['cidr'].notIn(["0.0.0.0/0", "::/0"])
+        arguments['protocol'] != null && arguments['protocol'].downcase != "tcp" ||
+        arguments['start_port'] > 1521 ||
+        arguments['end_port'] < 1521 ||
+        arguments['cidr'] == null ||
+        arguments['cidr'].notIn(["0.0.0.0/0", "::/0"])
       )
       terraform.resources("exoscale_security_group_rule").all(
         arguments['type'].downcase != "ingress" ||
-          arguments['protocol'] != null && arguments['protocol'].downcase != "tcp" ||
-          arguments['start_port'] > 6379 ||
-          arguments['end_port'] < 6379 ||
-          arguments['cidr'] == null ||
-          arguments['cidr'].notIn(["0.0.0.0/0", "::/0"])
+        arguments['protocol'] != null && arguments['protocol'].downcase != "tcp" ||
+        arguments['start_port'] > 6379 ||
+        arguments['end_port'] < 6379 ||
+        arguments['cidr'] == null ||
+        arguments['cidr'].notIn(["0.0.0.0/0", "::/0"])
       )
       terraform.resources("exoscale_security_group_rule").all(
         arguments['type'].downcase != "ingress" ||
-          arguments['protocol'] != null && arguments['protocol'].downcase != "tcp" ||
-          arguments['start_port'] > 27017 ||
-          arguments['end_port'] < 27017 ||
-          arguments['cidr'] == null ||
-          arguments['cidr'].notIn(["0.0.0.0/0", "::/0"])
+        arguments['protocol'] != null && arguments['protocol'].downcase != "tcp" ||
+        arguments['start_port'] > 27017 ||
+        arguments['end_port'] < 27017 ||
+        arguments['cidr'] == null ||
+        arguments['cidr'].notIn(["0.0.0.0/0", "::/0"])
       )
       terraform.resources("exoscale_security_group_rule").all(
         arguments['type'].downcase != "ingress" ||
-          arguments['protocol'] != null && arguments['protocol'].downcase != "tcp" ||
-          arguments['start_port'] > 9200 ||
-          arguments['end_port'] < 9200 ||
-          arguments['cidr'] == null ||
-          arguments['cidr'].notIn(["0.0.0.0/0", "::/0"])
+        arguments['protocol'] != null && arguments['protocol'].downcase != "tcp" ||
+        arguments['start_port'] > 9200 ||
+        arguments['end_port'] < 9200 ||
+        arguments['cidr'] == null ||
+        arguments['cidr'].notIn(["0.0.0.0/0", "::/0"])
       )
       terraform.resources("exoscale_security_group_rule").all(
         arguments['type'].downcase != "ingress" ||
-          arguments['protocol'] != null && arguments['protocol'].downcase != "tcp" ||
-          arguments['start_port'] > 9092 ||
-          arguments['end_port'] < 9092 ||
-          arguments['cidr'] == null ||
-          arguments['cidr'].notIn(["0.0.0.0/0", "::/0"])
+        arguments['protocol'] != null && arguments['protocol'].downcase != "tcp" ||
+        arguments['start_port'] > 9092 ||
+        arguments['end_port'] < 9092 ||
+        arguments['cidr'] == null ||
+        arguments['cidr'].notIn(["0.0.0.0/0", "::/0"])
       )
       terraform.resources("exoscale_security_group_rule").all(
         arguments['type'].downcase != "ingress" ||
-          arguments['protocol'] != null && arguments['protocol'].downcase != "tcp" ||
-          arguments['start_port'] > 5984 ||
-          arguments['end_port'] < 5984 ||
-          arguments['cidr'] == null ||
-          arguments['cidr'].notIn(["0.0.0.0/0", "::/0"])
+        arguments['protocol'] != null && arguments['protocol'].downcase != "tcp" ||
+        arguments['start_port'] > 5984 ||
+        arguments['end_port'] < 5984 ||
+        arguments['cidr'] == null ||
+        arguments['cidr'].notIn(["0.0.0.0/0", "::/0"])
       )
       terraform.resources("exoscale_security_group_rule").all(
         arguments['type'].downcase != "ingress" ||
-          arguments['protocol'] != null && arguments['protocol'].downcase != "tcp" ||
-          arguments['start_port'] > 11211 ||
-          arguments['end_port'] < 11211 ||
-          arguments['cidr'] == null ||
-          arguments['cidr'].notIn(["0.0.0.0/0", "::/0"])
+        arguments['protocol'] != null && arguments['protocol'].downcase != "tcp" ||
+        arguments['start_port'] > 11211 ||
+        arguments['end_port'] < 11211 ||
+        arguments['cidr'] == null ||
+        arguments['cidr'].notIn(["0.0.0.0/0", "::/0"])
       )
   - uid: mondoo-exoscale-security-security-group-no-unrestricted-db-ports-terraform-plan
     filters: asset.platform == "terraform-plan" && terraform.plan.resourceChanges.contains(type == "exoscale_security_group_rule")
     mql: |
       terraform.plan.resourceChanges.where(type == "exoscale_security_group_rule").all(
         change.after['type'].downcase != "ingress" ||
-          change.after['protocol'] != null && change.after['protocol'].downcase != "tcp" ||
-          change.after['start_port'] > 3306 ||
-          change.after['end_port'] < 3306 ||
-          change.after['cidr'] == null ||
-          change.after['cidr'].notIn(["0.0.0.0/0", "::/0"])
+        change.after['protocol'] != null && change.after['protocol'].downcase != "tcp" ||
+        change.after['start_port'] > 3306 ||
+        change.after['end_port'] < 3306 ||
+        change.after['cidr'] == null ||
+        change.after['cidr'].notIn(["0.0.0.0/0", "::/0"])
       )
       terraform.plan.resourceChanges.where(type == "exoscale_security_group_rule").all(
         change.after['type'].downcase != "ingress" ||
-          change.after['protocol'] != null && change.after['protocol'].downcase != "tcp" ||
-          change.after['start_port'] > 5432 ||
-          change.after['end_port'] < 5432 ||
-          change.after['cidr'] == null ||
-          change.after['cidr'].notIn(["0.0.0.0/0", "::/0"])
+        change.after['protocol'] != null && change.after['protocol'].downcase != "tcp" ||
+        change.after['start_port'] > 5432 ||
+        change.after['end_port'] < 5432 ||
+        change.after['cidr'] == null ||
+        change.after['cidr'].notIn(["0.0.0.0/0", "::/0"])
       )
       terraform.plan.resourceChanges.where(type == "exoscale_security_group_rule").all(
         change.after['type'].downcase != "ingress" ||
-          change.after['protocol'] != null && change.after['protocol'].downcase != "tcp" ||
-          change.after['start_port'] > 1433 ||
-          change.after['end_port'] < 1433 ||
-          change.after['cidr'] == null ||
-          change.after['cidr'].notIn(["0.0.0.0/0", "::/0"])
+        change.after['protocol'] != null && change.after['protocol'].downcase != "tcp" ||
+        change.after['start_port'] > 1433 ||
+        change.after['end_port'] < 1433 ||
+        change.after['cidr'] == null ||
+        change.after['cidr'].notIn(["0.0.0.0/0", "::/0"])
       )
       terraform.plan.resourceChanges.where(type == "exoscale_security_group_rule").all(
         change.after['type'].downcase != "ingress" ||
-          change.after['protocol'] != null && change.after['protocol'].downcase != "tcp" ||
-          change.after['start_port'] > 1521 ||
-          change.after['end_port'] < 1521 ||
-          change.after['cidr'] == null ||
-          change.after['cidr'].notIn(["0.0.0.0/0", "::/0"])
+        change.after['protocol'] != null && change.after['protocol'].downcase != "tcp" ||
+        change.after['start_port'] > 1521 ||
+        change.after['end_port'] < 1521 ||
+        change.after['cidr'] == null ||
+        change.after['cidr'].notIn(["0.0.0.0/0", "::/0"])
       )
       terraform.plan.resourceChanges.where(type == "exoscale_security_group_rule").all(
         change.after['type'].downcase != "ingress" ||
-          change.after['protocol'] != null && change.after['protocol'].downcase != "tcp" ||
-          change.after['start_port'] > 6379 ||
-          change.after['end_port'] < 6379 ||
-          change.after['cidr'] == null ||
-          change.after['cidr'].notIn(["0.0.0.0/0", "::/0"])
+        change.after['protocol'] != null && change.after['protocol'].downcase != "tcp" ||
+        change.after['start_port'] > 6379 ||
+        change.after['end_port'] < 6379 ||
+        change.after['cidr'] == null ||
+        change.after['cidr'].notIn(["0.0.0.0/0", "::/0"])
       )
       terraform.plan.resourceChanges.where(type == "exoscale_security_group_rule").all(
         change.after['type'].downcase != "ingress" ||
-          change.after['protocol'] != null && change.after['protocol'].downcase != "tcp" ||
-          change.after['start_port'] > 27017 ||
-          change.after['end_port'] < 27017 ||
-          change.after['cidr'] == null ||
-          change.after['cidr'].notIn(["0.0.0.0/0", "::/0"])
+        change.after['protocol'] != null && change.after['protocol'].downcase != "tcp" ||
+        change.after['start_port'] > 27017 ||
+        change.after['end_port'] < 27017 ||
+        change.after['cidr'] == null ||
+        change.after['cidr'].notIn(["0.0.0.0/0", "::/0"])
       )
       terraform.plan.resourceChanges.where(type == "exoscale_security_group_rule").all(
         change.after['type'].downcase != "ingress" ||
-          change.after['protocol'] != null && change.after['protocol'].downcase != "tcp" ||
-          change.after['start_port'] > 9200 ||
-          change.after['end_port'] < 9200 ||
-          change.after['cidr'] == null ||
-          change.after['cidr'].notIn(["0.0.0.0/0", "::/0"])
+        change.after['protocol'] != null && change.after['protocol'].downcase != "tcp" ||
+        change.after['start_port'] > 9200 ||
+        change.after['end_port'] < 9200 ||
+        change.after['cidr'] == null ||
+        change.after['cidr'].notIn(["0.0.0.0/0", "::/0"])
       )
       terraform.plan.resourceChanges.where(type == "exoscale_security_group_rule").all(
         change.after['type'].downcase != "ingress" ||
-          change.after['protocol'] != null && change.after['protocol'].downcase != "tcp" ||
-          change.after['start_port'] > 9092 ||
-          change.after['end_port'] < 9092 ||
-          change.after['cidr'] == null ||
-          change.after['cidr'].notIn(["0.0.0.0/0", "::/0"])
+        change.after['protocol'] != null && change.after['protocol'].downcase != "tcp" ||
+        change.after['start_port'] > 9092 ||
+        change.after['end_port'] < 9092 ||
+        change.after['cidr'] == null ||
+        change.after['cidr'].notIn(["0.0.0.0/0", "::/0"])
       )
       terraform.plan.resourceChanges.where(type == "exoscale_security_group_rule").all(
         change.after['type'].downcase != "ingress" ||
-          change.after['protocol'] != null && change.after['protocol'].downcase != "tcp" ||
-          change.after['start_port'] > 5984 ||
-          change.after['end_port'] < 5984 ||
-          change.after['cidr'] == null ||
-          change.after['cidr'].notIn(["0.0.0.0/0", "::/0"])
+        change.after['protocol'] != null && change.after['protocol'].downcase != "tcp" ||
+        change.after['start_port'] > 5984 ||
+        change.after['end_port'] < 5984 ||
+        change.after['cidr'] == null ||
+        change.after['cidr'].notIn(["0.0.0.0/0", "::/0"])
       )
       terraform.plan.resourceChanges.where(type == "exoscale_security_group_rule").all(
         change.after['type'].downcase != "ingress" ||
-          change.after['protocol'] != null && change.after['protocol'].downcase != "tcp" ||
-          change.after['start_port'] > 11211 ||
-          change.after['end_port'] < 11211 ||
-          change.after['cidr'] == null ||
-          change.after['cidr'].notIn(["0.0.0.0/0", "::/0"])
+        change.after['protocol'] != null && change.after['protocol'].downcase != "tcp" ||
+        change.after['start_port'] > 11211 ||
+        change.after['end_port'] < 11211 ||
+        change.after['cidr'] == null ||
+        change.after['cidr'].notIn(["0.0.0.0/0", "::/0"])
       )
   - uid: mondoo-exoscale-security-security-group-no-unrestricted-db-ports-terraform-state
     filters: asset.platform == "terraform-state" && terraform.state.resources.contains(type == "exoscale_security_group_rule")
     mql: |
       terraform.state.resources.where(type == "exoscale_security_group_rule").all(
         values['type'].downcase != "ingress" ||
-          values['protocol'] != null && values['protocol'].downcase != "tcp" ||
-          values['start_port'] > 3306 ||
-          values['end_port'] < 3306 ||
-          values['cidr'] == null ||
-          values['cidr'].notIn(["0.0.0.0/0", "::/0"])
+        values['protocol'] != null && values['protocol'].downcase != "tcp" ||
+        values['start_port'] > 3306 ||
+        values['end_port'] < 3306 ||
+        values['cidr'] == null ||
+        values['cidr'].notIn(["0.0.0.0/0", "::/0"])
       )
       terraform.state.resources.where(type == "exoscale_security_group_rule").all(
         values['type'].downcase != "ingress" ||
-          values['protocol'] != null && values['protocol'].downcase != "tcp" ||
-          values['start_port'] > 5432 ||
-          values['end_port'] < 5432 ||
-          values['cidr'] == null ||
-          values['cidr'].notIn(["0.0.0.0/0", "::/0"])
+        values['protocol'] != null && values['protocol'].downcase != "tcp" ||
+        values['start_port'] > 5432 ||
+        values['end_port'] < 5432 ||
+        values['cidr'] == null ||
+        values['cidr'].notIn(["0.0.0.0/0", "::/0"])
       )
       terraform.state.resources.where(type == "exoscale_security_group_rule").all(
         values['type'].downcase != "ingress" ||
-          values['protocol'] != null && values['protocol'].downcase != "tcp" ||
-          values['start_port'] > 1433 ||
-          values['end_port'] < 1433 ||
-          values['cidr'] == null ||
-          values['cidr'].notIn(["0.0.0.0/0", "::/0"])
+        values['protocol'] != null && values['protocol'].downcase != "tcp" ||
+        values['start_port'] > 1433 ||
+        values['end_port'] < 1433 ||
+        values['cidr'] == null ||
+        values['cidr'].notIn(["0.0.0.0/0", "::/0"])
       )
       terraform.state.resources.where(type == "exoscale_security_group_rule").all(
         values['type'].downcase != "ingress" ||
-          values['protocol'] != null && values['protocol'].downcase != "tcp" ||
-          values['start_port'] > 1521 ||
-          values['end_port'] < 1521 ||
-          values['cidr'] == null ||
-          values['cidr'].notIn(["0.0.0.0/0", "::/0"])
+        values['protocol'] != null && values['protocol'].downcase != "tcp" ||
+        values['start_port'] > 1521 ||
+        values['end_port'] < 1521 ||
+        values['cidr'] == null ||
+        values['cidr'].notIn(["0.0.0.0/0", "::/0"])
       )
       terraform.state.resources.where(type == "exoscale_security_group_rule").all(
         values['type'].downcase != "ingress" ||
-          values['protocol'] != null && values['protocol'].downcase != "tcp" ||
-          values['start_port'] > 6379 ||
-          values['end_port'] < 6379 ||
-          values['cidr'] == null ||
-          values['cidr'].notIn(["0.0.0.0/0", "::/0"])
+        values['protocol'] != null && values['protocol'].downcase != "tcp" ||
+        values['start_port'] > 6379 ||
+        values['end_port'] < 6379 ||
+        values['cidr'] == null ||
+        values['cidr'].notIn(["0.0.0.0/0", "::/0"])
       )
       terraform.state.resources.where(type == "exoscale_security_group_rule").all(
         values['type'].downcase != "ingress" ||
-          values['protocol'] != null && values['protocol'].downcase != "tcp" ||
-          values['start_port'] > 27017 ||
-          values['end_port'] < 27017 ||
-          values['cidr'] == null ||
-          values['cidr'].notIn(["0.0.0.0/0", "::/0"])
+        values['protocol'] != null && values['protocol'].downcase != "tcp" ||
+        values['start_port'] > 27017 ||
+        values['end_port'] < 27017 ||
+        values['cidr'] == null ||
+        values['cidr'].notIn(["0.0.0.0/0", "::/0"])
       )
       terraform.state.resources.where(type == "exoscale_security_group_rule").all(
         values['type'].downcase != "ingress" ||
-          values['protocol'] != null && values['protocol'].downcase != "tcp" ||
-          values['start_port'] > 9200 ||
-          values['end_port'] < 9200 ||
-          values['cidr'] == null ||
-          values['cidr'].notIn(["0.0.0.0/0", "::/0"])
+        values['protocol'] != null && values['protocol'].downcase != "tcp" ||
+        values['start_port'] > 9200 ||
+        values['end_port'] < 9200 ||
+        values['cidr'] == null ||
+        values['cidr'].notIn(["0.0.0.0/0", "::/0"])
       )
       terraform.state.resources.where(type == "exoscale_security_group_rule").all(
         values['type'].downcase != "ingress" ||
-          values['protocol'] != null && values['protocol'].downcase != "tcp" ||
-          values['start_port'] > 9092 ||
-          values['end_port'] < 9092 ||
-          values['cidr'] == null ||
-          values['cidr'].notIn(["0.0.0.0/0", "::/0"])
+        values['protocol'] != null && values['protocol'].downcase != "tcp" ||
+        values['start_port'] > 9092 ||
+        values['end_port'] < 9092 ||
+        values['cidr'] == null ||
+        values['cidr'].notIn(["0.0.0.0/0", "::/0"])
       )
       terraform.state.resources.where(type == "exoscale_security_group_rule").all(
         values['type'].downcase != "ingress" ||
-          values['protocol'] != null && values['protocol'].downcase != "tcp" ||
-          values['start_port'] > 5984 ||
-          values['end_port'] < 5984 ||
-          values['cidr'] == null ||
-          values['cidr'].notIn(["0.0.0.0/0", "::/0"])
+        values['protocol'] != null && values['protocol'].downcase != "tcp" ||
+        values['start_port'] > 5984 ||
+        values['end_port'] < 5984 ||
+        values['cidr'] == null ||
+        values['cidr'].notIn(["0.0.0.0/0", "::/0"])
       )
       terraform.state.resources.where(type == "exoscale_security_group_rule").all(
         values['type'].downcase != "ingress" ||
-          values['protocol'] != null && values['protocol'].downcase != "tcp" ||
-          values['start_port'] > 11211 ||
-          values['end_port'] < 11211 ||
-          values['cidr'] == null ||
-          values['cidr'].notIn(["0.0.0.0/0", "::/0"])
+        values['protocol'] != null && values['protocol'].downcase != "tcp" ||
+        values['start_port'] > 11211 ||
+        values['end_port'] < 11211 ||
+        values['cidr'] == null ||
+        values['cidr'].notIn(["0.0.0.0/0", "::/0"])
       )
 
   - uid: mondoo-exoscale-security-security-group-no-all-ports-open
@@ -848,8 +927,16 @@ queries:
   - uid: mondoo-exoscale-security-security-group-no-all-ports-open-exoscale
     filters: asset.platform == "exoscale-security-group"
     mql: |
-      exoscale.securityGroup.rules.none(direction == "ingress" && protocol == "all" && network.in(["0.0.0.0/0", "::/0"]))
-      exoscale.securityGroup.rules.none(direction == "ingress" && protocol.in(["tcp", "udp"]) && startPort <= 1 && endPort >= 65535 && network.in(["0.0.0.0/0", "::/0"]))
+      exoscale.securityGroup.rules.none(
+        direction == "ingress" && protocol == "all" && network.in(["0.0.0.0/0", "::/0"])
+      )
+      exoscale.securityGroup.rules.none(
+        direction == "ingress" &&
+        protocol.in(["tcp", "udp"]) &&
+        startPort <= 1 &&
+        endPort >= 65535 &&
+        network.in(["0.0.0.0/0", "::/0"])
+      )
   - uid: mondoo-exoscale-security-security-group-no-all-ports-open-terraform-hcl
     filters: asset.platform == "terraform-hcl" && terraform.resources.contains(nameLabel == "exoscale_security_group_rule")
     mql: |
@@ -1370,7 +1457,8 @@ queries:
     filters: asset.platform == "terraform-plan" && terraform.plan.resourceChanges.contains(type == "exoscale_sks_cluster")
     mql: |
       terraform.plan.resourceChanges.where(type == "exoscale_sks_cluster").all(
-        change.after.audit != empty && change.after.audit.all(_['enabled'] == true && _['endpoint'] != empty)
+        change.after.audit != empty &&
+        change.after.audit.all(_['enabled'] == true && _['endpoint'] != empty)
       )
   - uid: mondoo-exoscale-security-sks-cluster-audit-logging-enabled-terraform-state
     filters: asset.platform == "terraform-state" && terraform.state.resources.contains(type == "exoscale_sks_cluster")
@@ -1487,25 +1575,32 @@ queries:
     filters: asset.platform == "terraform-hcl" && terraform.resources.contains(nameLabel == "exoscale_dbaas")
     mql: |
       terraform.resources("exoscale_dbaas").where(arguments['pg'] != null).all(
-        arguments['pg']['ip_filter'] == null || arguments['pg']['ip_filter'].containsNone(["0.0.0.0/0", "::/0"])
+        arguments['pg']['ip_filter'] == null ||
+        arguments['pg']['ip_filter'].containsNone(["0.0.0.0/0", "::/0"])
       )
       terraform.resources("exoscale_dbaas").where(arguments['mysql'] != null).all(
-        arguments['mysql']['ip_filter'] == null || arguments['mysql']['ip_filter'].containsNone(["0.0.0.0/0", "::/0"])
+        arguments['mysql']['ip_filter'] == null ||
+        arguments['mysql']['ip_filter'].containsNone(["0.0.0.0/0", "::/0"])
       )
       terraform.resources("exoscale_dbaas").where(arguments['valkey'] != null).all(
-        arguments['valkey']['ip_filter'] == null || arguments['valkey']['ip_filter'].containsNone(["0.0.0.0/0", "::/0"])
+        arguments['valkey']['ip_filter'] == null ||
+        arguments['valkey']['ip_filter'].containsNone(["0.0.0.0/0", "::/0"])
       )
       terraform.resources("exoscale_dbaas").where(arguments['kafka'] != null).all(
-        arguments['kafka']['ip_filter'] == null || arguments['kafka']['ip_filter'].containsNone(["0.0.0.0/0", "::/0"])
+        arguments['kafka']['ip_filter'] == null ||
+        arguments['kafka']['ip_filter'].containsNone(["0.0.0.0/0", "::/0"])
       )
       terraform.resources("exoscale_dbaas").where(arguments['opensearch'] != null).all(
-        arguments['opensearch']['ip_filter'] == null || arguments['opensearch']['ip_filter'].containsNone(["0.0.0.0/0", "::/0"])
+        arguments['opensearch']['ip_filter'] == null ||
+        arguments['opensearch']['ip_filter'].containsNone(["0.0.0.0/0", "::/0"])
       )
       terraform.resources("exoscale_dbaas").where(arguments['grafana'] != null).all(
-        arguments['grafana']['ip_filter'] == null || arguments['grafana']['ip_filter'].containsNone(["0.0.0.0/0", "::/0"])
+        arguments['grafana']['ip_filter'] == null ||
+        arguments['grafana']['ip_filter'].containsNone(["0.0.0.0/0", "::/0"])
       )
       terraform.resources("exoscale_dbaas").where(arguments['clickhouse'] != null).all(
-        arguments['clickhouse']['ip_filter'] == null || arguments['clickhouse']['ip_filter'].containsNone(["0.0.0.0/0", "::/0"])
+        arguments['clickhouse']['ip_filter'] == null ||
+        arguments['clickhouse']['ip_filter'].containsNone(["0.0.0.0/0", "::/0"])
       )
   - uid: mondoo-exoscale-security-dbaas-ip-filter-restricted-terraform-plan
     filters: asset.platform == "terraform-plan" && terraform.plan.resourceChanges.contains(type == "exoscale_dbaas")
@@ -1514,23 +1609,33 @@ queries:
         change.after.pg.ip_filter == null || change.after.pg.ip_filter.containsNone(["0.0.0.0/0", "::/0"])
       )
       terraform.plan.resourceChanges.where(type == "exoscale_dbaas" && change.after.mysql != null).all(
-        change.after.mysql.ip_filter == null || change.after.mysql.ip_filter.containsNone(["0.0.0.0/0", "::/0"])
+        change.after.mysql.ip_filter == null ||
+        change.after.mysql.ip_filter.containsNone(["0.0.0.0/0", "::/0"])
       )
       terraform.plan.resourceChanges.where(type == "exoscale_dbaas" && change.after.valkey != null).all(
-        change.after.valkey.ip_filter == null || change.after.valkey.ip_filter.containsNone(["0.0.0.0/0", "::/0"])
+        change.after.valkey.ip_filter == null ||
+        change.after.valkey.ip_filter.containsNone(["0.0.0.0/0", "::/0"])
       )
       terraform.plan.resourceChanges.where(type == "exoscale_dbaas" && change.after.kafka != null).all(
-        change.after.kafka.ip_filter == null || change.after.kafka.ip_filter.containsNone(["0.0.0.0/0", "::/0"])
+        change.after.kafka.ip_filter == null ||
+        change.after.kafka.ip_filter.containsNone(["0.0.0.0/0", "::/0"])
       )
-      terraform.plan.resourceChanges.where(type == "exoscale_dbaas" && change.after.opensearch != null).all(
-        change.after.opensearch.ip_filter == null || change.after.opensearch.ip_filter.containsNone(["0.0.0.0/0", "::/0"])
-      )
+      terraform.plan.resourceChanges
+        .where(type == "exoscale_dbaas" && change.after.opensearch != null)
+        .all(
+          change.after.opensearch.ip_filter == null ||
+          change.after.opensearch.ip_filter.containsNone(["0.0.0.0/0", "::/0"])
+        )
       terraform.plan.resourceChanges.where(type == "exoscale_dbaas" && change.after.grafana != null).all(
-        change.after.grafana.ip_filter == null || change.after.grafana.ip_filter.containsNone(["0.0.0.0/0", "::/0"])
+        change.after.grafana.ip_filter == null ||
+        change.after.grafana.ip_filter.containsNone(["0.0.0.0/0", "::/0"])
       )
-      terraform.plan.resourceChanges.where(type == "exoscale_dbaas" && change.after.clickhouse != null).all(
-        change.after.clickhouse.ip_filter == null || change.after.clickhouse.ip_filter.containsNone(["0.0.0.0/0", "::/0"])
-      )
+      terraform.plan.resourceChanges
+        .where(type == "exoscale_dbaas" && change.after.clickhouse != null)
+        .all(
+          change.after.clickhouse.ip_filter == null ||
+          change.after.clickhouse.ip_filter.containsNone(["0.0.0.0/0", "::/0"])
+        )
   - uid: mondoo-exoscale-security-dbaas-ip-filter-restricted-terraform-state
     filters: asset.platform == "terraform-state" && terraform.state.resources.contains(type == "exoscale_dbaas")
     mql: |
@@ -1547,13 +1652,15 @@ queries:
         values.kafka.ip_filter == null || values.kafka.ip_filter.containsNone(["0.0.0.0/0", "::/0"])
       )
       terraform.state.resources.where(type == "exoscale_dbaas" && values.opensearch != null).all(
-        values.opensearch.ip_filter == null || values.opensearch.ip_filter.containsNone(["0.0.0.0/0", "::/0"])
+        values.opensearch.ip_filter == null ||
+        values.opensearch.ip_filter.containsNone(["0.0.0.0/0", "::/0"])
       )
       terraform.state.resources.where(type == "exoscale_dbaas" && values.grafana != null).all(
         values.grafana.ip_filter == null || values.grafana.ip_filter.containsNone(["0.0.0.0/0", "::/0"])
       )
       terraform.state.resources.where(type == "exoscale_dbaas" && values.clickhouse != null).all(
-        values.clickhouse.ip_filter == null || values.clickhouse.ip_filter.containsNone(["0.0.0.0/0", "::/0"])
+        values.clickhouse.ip_filter == null ||
+        values.clickhouse.ip_filter.containsNone(["0.0.0.0/0", "::/0"])
       )
 
   - uid: mondoo-exoscale-security-dbaas-termination-protection-enabled

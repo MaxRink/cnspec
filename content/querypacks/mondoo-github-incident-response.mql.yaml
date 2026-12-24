@@ -12,7 +12,7 @@ packs:
       - name: Mondoo, Inc
         email: hello@mondoo.com
     tags:
-      mondoo.com/platform: github,saas
+      mondoo.com/platform: github,scm
       mondoo.com/category: security
       mondoo.com/icon: github
     summary: Gather GitHub evidence for security incident response
@@ -116,10 +116,10 @@ packs:
               desc: Public repos and whether their default branch is protected.
             mql: |
               github.organization.repositories.
-                where( private == false ) {
+                where(private == false) {
                   name
                   branches.
-                    where( isDefault ) {
+                    where(isDefault) {
                       isProtected
                     }
                 }

@@ -12,7 +12,7 @@ policies:
     summary: Secure the example service configuration and access controls
     groups:
       - title: Security Checks
-        filters: asset.platform == "linux"
+        filters: asset.family.contains("linux")
         checks:
           - uid: example-check
             title: Example Check
@@ -29,10 +29,34 @@ The parts you can't infer from reading a policy file:
 - **`filters:` is asset selection, not logic.** A filter picks *which assets a check applies to* (`asset.platform == "aws"`). Predicates (`field != empty`, `flag == true`, a threshold) belong in `mql:`. Lifting a predicate into `filters:` doesn't make the check stricter, it drops the failing assets from scoring, so the policy reports compliant on assets it never evaluated.
 - **Multi-line `filters:` join with an explicit `&&`.** Multi-line `mql:` uses newline-as-AND. One exception, and it's a trap: a filter compiles as a single MQL snippet, so its lines also join with newline-as-AND. When a later line is itself an `||` chain (`platform == "terraform-hcl"` on one line, `resources.contains(a) || resources.contains(b)` on the next), adding the `&&` regroups it, because `&&` binds tighter: `platform && a || b` means `(platform && a) || b`, which matches any platform. MQL has no parens to restore the grouping, so leave those filters on separate lines.
 - **A list of filters is an OR, not an AND.** `filters:` written as `- mql: a` / `- mql: b` applies the check when *either* item matches: the resolver takes the first hit (`policy.Filters.Supports`). It reads like "this asset type, and this condition", which is exactly how it gets misused, and then the broad item matches alone and the narrowing one never takes effect. Write an AND as one expression with a trailing `&&`, and a real OR with an explicit `||`. `content/validation/filters` rejects the list form outright.
-- **A check that can only read its data as root runs only in a root scan.** Some sources are closed to other users: `/etc/sudoers`, a 0600 config file, `systemsetup`, `profiles`. In a non-root scan the check can't reach a verdict and scores `error`. Filter it with `command("id -u").stdout.trim == 0` so a non-root scan skips it instead. Don't filter on the file existing: it exists, it just isn't readable.
+- **A group filter reads only the asset. Each check under it carries the resource condition, together with the asset condition.** A group `filters:` uses only `asset.*` (`asset.platform`, `asset.family`, `asset.kind`). A group filter has no filter in front of it, so a client that runs the asset filters level by level runs it on every asset, and it installs every provider that the filter reads: a group filter with `gcp.project.gkeService...` makes a scan of a macOS host install the gcp provider. The filter of a check runs only after a filter of its group matched. So a condition on a resource goes on each check, query or variant of the group, in one `&&` expression with the asset condition first:
+
+  ```yaml
+  groups:
+    - title: GKE Autopilot
+      filters: asset.platform == "gcp-gke-cluster"
+      checks:
+        - uid: my-check
+  queries:
+    - uid: my-check
+      filters: asset.platform == "gcp-gke-cluster" && gcp.project.gkeService.cluster.autopilotEnabled == true
+  ```
+
+  Keep the asset condition in the check filter: the filter then says by itself which assets it is for. Write it with `&&`, not on separate lines: `&&` stops after a false left side, and separate lines all run. Expand a resource condition that has `||` at its top level: `asset.platform == "x" && a || asset.platform == "x" && b`.
+- **A check that can only read its data as root runs only in a root scan.** Some sources are closed to other users: `/etc/sudoers`, a 0600 config file, `systemsetup`, `profiles`. In a non-root scan the check can't reach a verdict and scores `error`. Filter it with `os.base.elevated == true`, after the asset condition, so a non-root scan skips it instead. Don't filter on the file existing: it exists, it just isn't readable.
 - **A check's `mql:` can hold several top-level statements.** Each is scored as its own datapoint and the check passes only if all of them pass. It is *not* "last expression wins". Use it when you want each assertion to surface separately in scan output; collapse to one `&&`-joined expression if you want a single datapoint.
 - **`summary:` is required, 130 chars max.** See below.
-- **Every policy names its console icon with `mondoo.com/icon`** (ADR 0042), next to `mondoo.com/category` and `mondoo.com/platform`. The value is a member of the Mondoo GraphQL API's `ICON_IDS` enum written in lowercase kebab-case, such as `aws`, `postgresql`, `hetzner` (`PALO_ALTO_NETWORKS` becomes `palo-alto-networks`). Use a name that exists in that enum; do not derive one from a product name or an SVG file. Name the product's mark where the enum has one and the vendor's otherwise. Use `policy` when neither has a member, and for a policy that covers no single product. The key goes on the policy only; a variant's mark is `mondoo.com/filter-icon`. `content/validation/icons` rejects a policy without the tag and the key anywhere below the policy.
+- **`version:` follows semver, judged by what the change does to the policy.** One PR gets one bump, at the highest level that applies:
+
+  | Change | Bump | Example |
+  |---|---|---|
+  | Bug fix or minor improvement: query logic, prose, refs, remediation, compliance tags | PATCH | `1.4.2` → `1.4.3` |
+  | New check, or new variants on existing checks | MINOR | `1.4.2` → `1.5.0` |
+  | A new policy | MINOR | starts at `1.0.0`, matching the template above |
+  | Breaking change, such as a removed or renamed check UID, or significant new additions | MAJOR | `1.4.2` → `2.0.0` |
+
+  A PR that adds checks and also fixes existing ones is a MINOR bump, not a PATCH.
+- **Every policy names its console icon with `mondoo.com/icon`** (ADR 0042), next to `mondoo.com/category` and `mondoo.com/platform`. The value is a Mondoo GraphQL API icon key (an `iconKey` value) written in lowercase kebab-case, such as `aws`, `postgresql`, `hetzner`, `traefik` (`PALO_ALTO_NETWORKS` becomes `palo-alto-networks`). Every `ICON_IDS` enum value is an icon key, and newer marks exist only as icon keys. Use a key that exists; do not derive one from a product name or an SVG file. Name the product's mark where there is one and the vendor's otherwise. Use `policy` when neither has one, and for a policy that covers no single product. The key goes on the policy only; a variant's mark is `mondoo.com/filter-icon`. `content/validation/icons` rejects a policy without the tag and the key anywhere below the policy.
 
 ## Formatting requirements
 
@@ -41,6 +65,7 @@ The parts you can't infer from reading a policy file:
 - **`desc` and `remediation` must be valid Markdown** (they render in the UI): headings, lists, code blocks, links.
 - **Write about the check, not the bundle.** Policy prose sits next to a single finding, so it must not name variant UIDs or the `variants:` mechanism. Say "the Terraform version of this check", never "the `-terraform-hcl` variant". Don't reference "this policy", the MQL query, or Mondoo tooling.
 - **Containers aren't patched.** Images get rebuilt and redeployed. Container remediation says that, rather than describing an in-place package upgrade that the next deploy wipes.
+- **Call out every git branch name a snippet hardcodes.** Repositories do not all use `main`, and a pasted snippet that names it protects, audits, or deploys the wrong branch, often without an error: a Terraform branch-protection rule applied with the wrong `pattern` protects a branch nobody merges to, and a `production_branch` value moves production deploys. Any `audit:` or `remediation:` block whose code names `main` or `master` as a branch says so in prose outside the fence, as "Replace `main` with the name of your default branch." or "Set `pattern` to the name of your default branch." This applies to every method, Terraform included, not only the CLI.
 - **No inline linter suppressions in remediation snippets.** A shipped snippet is example code someone will paste. If shellcheck, cfn-lint, or PSScriptAnalyzer flags it, fix the snippet or add the rule to the validator's exclude list. Never `# shellcheck disable=...` inside the fence.
 - **Spelling exceptions go in `typos.toml`** under `[default.extend-words]`, which is case-insensitive, so one lowercase entry covers every casing. There is no `expect.txt`. If the flagged word is a deliberate misspelling in an example, reword the example instead of allowlisting it.
 - **`title` must match what the `mql` asserts and what `desc` explains.** "Ensure X is enabled" means the query asserts X is enabled. Titles drift: a title about encryption at rest paired with a query inspecting TLS is the classic case.
@@ -58,7 +83,7 @@ The parts you can't infer from reading a policy file:
     - `powershell` is Microsoft Graph PowerShell for Entra/identity, Exchange Online PowerShell for Exchange, SharePoint Online Management Shell for SharePoint. Always applies, except DNS-record controls (SPF), which use `cli` (`az network dns ...`).
     - `terraform` only where the `azuread` provider (or a DNS provider such as `azurerm` for DNS records) has a genuine resource. Conditional Access (`azuread_conditional_access_policy`) and role assignments (`azuread_directory_role_assignment`) qualify. Exchange Online, SharePoint Online, Intune device config, the tenant authorization policy, the security-defaults toggle, and per-domain password validity have none: use a `# No Terraform remediation:` comment, never a `null_resource` + `local-exec` shell-out or an `azapi` block faking one.
 
-  A `chef` entry is a Chef Infra recipe, matching the ones in the two Chef Infra policies. Add one wherever Chef Infra Client runs on the asset and the fix changes state on that host. Prefer a purpose-built resource over a shell-out: `registry_key`, `windows_security_policy`, `windows_audit_policy`, and `windows_user_privilege` cover most of the Windows policy; `sysctl`, `kernel_module`, `systemd_unit`, `user_ulimit`, and `sudo` cover most of the Linux one. On FreeBSD the `sysctl` resource writes `/etc/sysctl.d`, which the base system doesn't read, so kernel parameters go in `/etc/sysctl.conf`; the `service` provider there edits `/etc/rc.conf` directly, making `action :disable` the `sysrc` equivalent.
+  A `chef` entry is a Chef Infra recipe, matching the ones in the two Chef Infra policies. Add one wherever Chef Infra Client runs on the asset and the fix changes state on that host. Prefer a purpose-built resource over a shell-out: `registry_key`, `windows_security_policy`, `windows_audit_policy`, and `windows_user_privilege` cover most of the Windows policy; `sysctl`, `kernel_module`, `systemd_unit`, `user_ulimit`, and `sudo` cover most of the Linux one. On FreeBSD the `sysctl` resource writes `/etc/sysctl.d`, which the base system doesn't read, so kernel parameters go in `/etc/sysctl.conf`; the `service` provider there edits `/etc/rc.conf` directly, so `action :disable` is the `sysrc` equivalent for a service enabled in `/etc/rc.conf`. It reads only that file, so a service enabled by default in `/etc/defaults/rc.conf`, such as `savecore`, reports as already disabled and is left running; set those with `sysrc <name>_enable=NO` in an `execute` resource.
 
   Omit a method only when it genuinely doesn't apply, with a YAML comment above the check saying why.
 - **Verify CLI commands in remediation with the validator** before committing (see Validation).
@@ -489,6 +514,50 @@ Cloudflare adds a second, unrelated failure mode: a 401/403 degrades to an empty
 - **`.one()` means exactly one** and is almost never what a presence check wants. `files.one(name.in(["dependabot.yaml", "dependabot.yml"]))` fails a repo holding both. Use `.any()` for "at least one exists"; reserve `.one()` for genuine uniqueness.
 - **`.any()` fails on an empty list**, which is usually the verdict you want. It's the right operation for "something must exist", precisely because `.all()` and `.none()` pass vacuously there. Verified: `[1,2,3].where(_ > 99).any(_ > 0)` fails, while the same filter with `.all()` returns `[ok] value: true`.
 
+## Usage checks: unknown is never a pass
+
+A usage check asks whether something granted is used: an admin role, a granted service, a key, a token, an OAuth grant. Its verdict depends on a last-used timestamp from a usage source the account may not have switched on, such as IAM Access Analyzer unused access, the GCP Recommender API, Entra sign-in reports, or a GitHub Enterprise Cloud plan. Written the obvious way, such a check passes on an account whose source is off: `aws.iam.accessAnalyzer.findings.none(type == /^Unused/)` is `[ok]` on an account with no unused-access analyzer, because the list is empty.
+
+A usage check is any check whose uid carries `-security-usage-` after the provider, `mondoo-<provider>-security-usage-<resource>-<rule>`. Every one of them follows one rule: **a check whose source is off or refused never passes.** It is expressed in three layers, strongest first.
+
+1. **Classified error.** Where the provider field that reads the source returns an error when the source is unavailable, read that field. The check scores `error` and is counted as not assessed, neither passed nor failed. MQL has no builtin that raises an error, so only the provider can produce this outcome.
+2. **Source gate statement**, until the provider field errors. The check's **first** `mql:` statement asserts that the source is on, on a line of its own. When the source is off, the check fails on that datapoint, and `desc` and the remediation say how to enable the source. The gate is a separate statement, never a `||` guard: `gate || assertion` passes on the assertion alone when the gate is false. Remove the gate in a patch release once the provider field errors instead.
+3. **Null-safe last-use comparison, always.** `lastUsedAt != empty && lastUsedAt > cutoff`, never `lastUsedAt == empty || ...`, which passes every principal whose source reported nothing. A principal younger than the window is taken out of the population with `.where(createdAt < cutoff)` before the comparison, so it is reported neither as unused nor as used.
+
+Until a source reaches layer 1, "source off" shows up as a failed check rather than as a third state. That is deliberate: it is visible and it never passes. Putting the source predicate in `filters:` instead scores the check `skip`, which every report shows like a pass.
+
+What the readers return today when their source is off, read in the mql provider code:
+
+| Field | Source off or refused | Never used | Layer needed |
+|---|---|---|---|
+| `aws.iam.accessAnalyzer.findings` | an empty list, or a list without `Unused*` findings, when no unused-access analyzer is active; a denied region is logged and contributes nothing | n/a | 2 |
+| `gcp.project.recommendations` | every `ListRecommendations` error is logged and dropped, so a disabled Recommender API or a denied call yields an empty list | n/a | 2 |
+| `github.organization.personalAccessTokens`, `github.organization.oauthApps` | `null` on a 403 or 404, which is what an organization outside GitHub Enterprise Cloud gets | `lastUsedAt` / `lastAccessedAt` null | 2 |
+| `aws.iam.role.lastUsedAt` | the `GetRole` error | null; IAM tracks about 400 days | 3 |
+| `lastAccessedServices` on `aws.iam.role`, `user`, `group`, `policy` | an error when the report job fails or does not finish within 45 seconds | a record with a null `lastAuthenticatedAt` | 3 |
+| `microsoft.serviceprincipal.lastSignInDateTime` | the sign-in report's error, for example without `AuditLog.Read.All` | null | 3 |
+
+The gate expressions for the layer 2 sources, each the first statement of the check:
+
+```coffee
+aws.iam.accessAnalyzer.analyzers.where(status == "ACTIVE" && type == /UNUSED_ACCESS$/) != empty
+gcp.project.enabledServices.contains(name == "recommender.googleapis.com")
+github.organization.personalAccessTokens != null
+github.organization.oauthApps != null
+```
+
+The GitHub gates use `!= null`, not `!= empty`: an organization with no tokens returns an empty list, which is a real answer and must reach the assertion. The GCP gate catches a disabled API but not a denied call, which the provider also drops; say so in `desc`.
+
+Rules for every usage check:
+
+- **The window is a prop**, `mondoo<Provider>SecurityUsageWindowDays`, default `90`, declared on the check (on the parent when it has variants) and read by its `mql:` as `time.now - props.<prop> * time.day`. Its title says what the number means; the default is provisional and a customer can raise it.
+- **`filters:` reads only `asset.platform` or `asset.runtime`.** The source gate goes in `mql:`, never in `filters:`.
+- **`desc` names the source, the window and what the check reports when the source is off**, and says so when the source is paid or plan-gated.
+- **The failing datapoint names the principal.** Filter the population with `.where(...)` and assert with `.all(...)`, so the scan output lists each dormant principal.
+- **Remediation** in console and CLI form, and Terraform where the change is expressible. Enabling an analyzer is; deleting a dormant role is not, and says `# No Terraform remediation:`. Usage telemetry has no configuration analog, so these checks carry `# No Terraform variants:`.
+
+`content/validation/usage` enforces the window prop, the filter shape, the null-safe comparison and the gate statement for every check whose uid contains `-security-usage-`. When a layer 2 source gains a classified error in mql, remove its gate from the checks and its entry from `silentSources` in `usage_test.go` in the same change.
+
 ## Validation and testing
 
 [`validation/README.md`](validation/README.md) is the reference for every gate that runs against this directory: what each proves, when CI runs it, how to scope a run to a single check, what a new policy or check has to be registered with. This file owns the authoring rules; that one owns the gates.
@@ -510,7 +579,7 @@ cnspec scan local -f content/your-policy.mql.yaml
 
 Three consequences of how the gates are wired, all invisible while they're wrong:
 
-- **A skipped check is a fixture bug, not a pass.** A variant whose filter never matches anything is indistinguishable from one that passes, in every report, forever. Group filters are evaluated before the check's own filter, so a policy with variants leaves its groups unfiltered. See [Group filters and variants do not mix](validation/README.md#group-filters-and-variants-do-not-mix).
+- **A skipped check is a fixture bug, not a pass.** A variant whose filter never matches anything is indistinguishable from one that passes, in every report, forever. A group filter runs before the filter of a check or variant. So a group that holds variants names each variant platform in its group filter. See [Group filters in a policy with variants](validation/README.md#group-filters-in-a-policy-with-variants).
 - **A new policy is visited by nothing until it's registered.** Most validators are allowlist-driven, so an unregistered `*.mql.yaml` ships with its variants untested and its remediation unverified, every gate green. Wire it up in the same change: [Adding a policy: what to register](validation/README.md#adding-a-policy-what-to-register).
 - **A stale `KNOWN_BUG.md` marker fails the build.** Fixing a check means deleting its markers in the same change.
 

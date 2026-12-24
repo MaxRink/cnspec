@@ -80,6 +80,13 @@ policy/generate:
 reporter/generate:
 	go generate ./cli/reporter
 
+# Refresh the connector metadata the forms are built from, from the provider
+# releases on the public registry. KEEP=1 re-fetches the versions already
+# recorded instead of the latest.
+.PHONY: launcher/connectors
+launcher/connectors:
+	go run ./cli/launcher/forms/gen -out cli/launcher/forms/connectors.json $(if $(KEEP),-keep)
+
 #   🏗 Binary   #
 
 .PHONY: cnspec/build
@@ -113,6 +120,14 @@ cnspec/build/windows: cnspec/winres
 .PHONY: cnspec/install
 cnspec/install:
 	GOBIN=${GOPATH}/bin go install ${LDFLAGSDIST} apps/cnspec/cnspec.go
+
+# cnspec/install stamps the newest tag reachable from the branch, which is
+# usually older than the release in the self-update cache, so the local build
+# hands off to that release on startup. A version no release outranks keeps it
+# in charge; being a pre-release, it also resolves providers on the preview channel.
+.PHONY: cnspec/install/dev
+cnspec/install/dev:
+	$(MAKE) cnspec/install LATEST_VERSION_TAG=v99.0.0-dev
 
 cnspec/dist/goreleaser/stable:
 	goreleaser release --clean --skip=validate,publish -f .goreleaser.yml --timeout 120m
@@ -152,7 +167,7 @@ VALIDATION := content/validation
 .PHONY: test/content/remediation test/content/remediation/terraform test/content/remediation/cloudformation
 .PHONY: test/content/remediation/bicep test/content/remediation/ansible test/content/remediation/powershell
 .PHONY: test/content/remediation/bash test/content/remediation/chef
-.PHONY: test/content/commands test/content/commands/unit test/content/commands/exoscale
+.PHONY: test/content/commands test/content/commands/unit test/content/commands/exoscale test/content/commands/codesphere
 .PHONY: test/content/upstream test/content/upstream/unit
 
 # The checks that run with nothing installed but Go and cnspec. Two groups are
@@ -163,7 +178,7 @@ VALIDATION := content/validation
 #   test/content/commands    each cloud needs that cloud's CLI on PATH
 #
 # CI runs all of them; locally, run the one that covers what you touched.
-test/content: test/content/lint test/content/scans test/content/compliance test/content/filters test/content/icons
+test/content: test/content/lint test/content/scans test/content/compliance test/content/filters test/content/icons test/content/usage
 
 # Structure, MQL compilation, and schema. Catches a check that cannot compile
 # before any suite tries to run it.
@@ -193,6 +208,13 @@ test/content/filters:
 .PHONY: test/content/icons
 test/content/icons:
 	go test ./$(VALIDATION)/icons
+
+# Usage checks (uid contains -security-usage-) never pass when their usage
+# source is off: window prop, filter shape, null-safe last-use comparison and
+# source gate statement. Reads the bundles only, runs no scans.
+.PHONY: test/content/usage
+test/content/usage:
+	go test ./$(VALIDATION)/usage
 
 # Content IaC-variant suites (Terraform / CloudFormation / Bicep / Dockerfile /
 # Kubernetes) validate every policy check against its per-check pass/fail fixtures
@@ -295,6 +317,13 @@ test/content/commands:
 # Install it from https://github.com/exoscale/cli/releases or Homebrew first.
 test/content/commands/exoscale:
 	python3 $(VALIDATION)/remediation/commands/validate.py exoscale
+
+# Codesphere's `cs` commands are checked against the installed `cs` binary, and
+# only locally: CI does not install it (see the codesphere entry in cobra.py).
+# The same target also checks the policy's REST calls, which CI runs too.
+# Install it from https://github.com/codesphere-cloud/cs-go/releases first.
+test/content/commands/codesphere:
+	python3 $(VALIDATION)/remediation/commands/validate.py codesphere
 
 # The extraction those validators read policies with. Offline, no CLI needed,
 # and the one part of this that a wrong answer hides rather than reports: a

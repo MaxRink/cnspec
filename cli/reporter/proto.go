@@ -7,6 +7,7 @@ import (
 	"bytes"
 	"encoding/json"
 	"errors"
+	"maps"
 	"strings"
 
 	"go.mondoo.com/cnspec/policy"
@@ -185,6 +186,7 @@ func ConvertToProto(data *policy.ReportCollection) (*Report, error) {
 		for _, job := range resolved.GetCollectorJob().GetReportingJobs() {
 			reportingJobByQrId[job.QrId] = job
 		}
+		excepted := reportdoc.AssetExceptions(data, mrn)
 
 		// Getters, not field access: a ResolvedPolicy with no ExecutionJob is a
 		// nil pointer dereference here, and this runs on the `-o json` path, so
@@ -196,6 +198,9 @@ func ConvertToProto(data *policy.ReportCollection) (*Report, error) {
 			for _, qmrn := range queryMrns(qid2mrns[qid], reportingJobByQrId) {
 				score := gatherScoreValue(reportdoc.CheckRating(report.Scores, qmrn, report.Scores[qid]))
 				if score != nil {
+					var exception reportdoc.Exception
+					exception, score.Excepted = excepted[qmrn]
+					score.Exception = string(exception)
 					protoReport.Scores[mrn].Values[qmrn] = score
 				}
 			}
@@ -249,9 +254,7 @@ func (r *Report) ToCnqueryReport() *cr.Report {
 		}
 	}
 
-	for id, err := range r.Errors {
-		report.Errors[id] = err
-	}
+	maps.Copy(report.Errors, r.Errors)
 
 	return report
 }

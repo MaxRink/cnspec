@@ -4,10 +4,11 @@
 packs:
   - uid: mondoo-linux-inventory
     name: Linux Inventory Pack
-    version: 1.12.0
+    version: 1.14.3
     license: BUSL-1.1
     require:
       - provider: os
+      - provider: network
     authors:
       - name: Mondoo, Inc
         email: hello@mondoo.com
@@ -18,7 +19,7 @@ packs:
     summary: Inventory Linux host OS, packages, and configuration
     docs:
       desc: |
-        Inventories a Linux host: OS and platform details, users and groups, kernel and modules, packages and services, network and firewall configuration, hardware and SMBIOS, and disk encryption.
+        Inventories a Linux host: OS and platform details, users and groups, kernel and modules, packages and services, network and firewall configuration, the websites its web servers serve, hardware and SMBIOS, and disk encryption.
 
         Enable this query pack in [Mondoo Platform](https://mondoo.com/platform) to automatically inventory your Linux hosts, or scan a host manually with cnspec:
 
@@ -39,6 +40,7 @@ packs:
             title: Hostname
             docs:
               desc: Returns the host's configured hostname.
+            filters: asset.family.contains("linux") && mondoo.capabilities.contains("run-command") || asset.family.contains("linux") && file("/etc/hostname").exists
             mql: os.hostname
           - uid: mondoo-linux-platform
             title: Platform
@@ -64,7 +66,10 @@ packs:
 
                 Covers public and private IPs and hostnames plus the raw metadata carrying account or subscription, region, and instance type. Runs only on hosts that detect as a cloud instance; other hosts skip it.
             filters: cloud.provider != "Unknown"
-            mql: cloud { provider instance { publicHostname privateHostname publicIpv4 { ip } privateIpv4 { ip } metadata } }
+            mql: |-
+              cloud {
+                provider instance { publicHostname privateHostname publicIpv4 { ip } privateIpv4 { ip } metadata }
+              }
       - uid: mondoo-linux-inventory-identity-group
         title: Identity & Access
         filters: asset.family.contains("linux")
@@ -73,7 +78,10 @@ packs:
             title: Regular users with shell access
             docs:
               desc: Regular user accounts with a login shell, and their SSH keys.
-            mql: users.where(system == false && hasLoginShell) { name sid uid gid shell authorizedkeys.list sshkeys home group }
+            mql: |-
+              users.where(system == false && hasLoginShell) {
+                name sid uid gid shell authorizedkeys.list sshkeys home group
+              }
           - uid: mondoo-linux-groups-wheel
             title: Members of the wheel group
             docs:
@@ -82,8 +90,9 @@ packs:
           - uid: mondoo-linux-logged-in-users
             title: Logged-in users
             docs:
-              desc: Lists currently logged-in users, from the output of w.
-            mql: command('w -h').stdout
+              desc: Current login sessions, with the user, terminal, remote host, and login time of each.
+            filters: asset.family.contains("linux") && mondoo.capabilities.contains("run-command")
+            mql: sessions { userName tty remoteHost loginTime }
       - uid: mondoo-linux-inventory-kernel-group
         title: Kernel
         filters: asset.family.contains("linux")
@@ -168,6 +177,29 @@ packs:
               desc: Listening ports with protocol, address, and process.
             filters: asset.family.contains("linux") && mondoo.capabilities.contains("run-command") || asset.family.contains("linux") && file("/proc/net/tcp").exists
             mql: ports.listening { user state port address protocol process remoteAddress remotePort }
+          - uid: mondoo-linux-websites
+            title: Websites
+            docs:
+              desc: |
+                Sites the web servers serve, per name and listener.
+
+                Read from the nginx and Apache httpd configuration, so a site is listed whether or not its server runs, and `process` is null when nothing listens on the port. `certificates` holds the certificate each site presents, without the intermediates of its chain file.
+            mql: |-
+              websites {
+                name
+                address
+                port
+                tls
+                sources
+                isDefault
+                documentRoot
+                proxyTarget
+                file.path
+                process { pid executable }
+                certificates {
+                  fingerprints serial subject.commonName issuer.commonName sanExtension.dnsNames notAfter
+                }
+              }
           - uid: mondoo-linux-all-connections
             title: All network connections
             docs:
@@ -184,7 +216,16 @@ packs:
             title: Network interface configuration
             docs:
               desc: Interface MAC, vendor, MTU, flags, and assigned IPs.
-            mql: network.interfaces { name mac vendor mtu flags active virtual ips { ip cidr subnet broadcast gateway } }
+            mql: |-
+              network.interfaces {
+                name mac vendor mtu flags active virtual ips { ip cidr subnet broadcast gateway }
+              }
+          - uid: mondoo-linux-default-routes
+            title: Default routes
+            docs:
+              desc: Default IPv4 and IPv6 routes with gateway and interface. The interface carrying the default route is the host's primary interface.
+            filters: asset.family.contains("linux") && mondoo.capabilities.contains("run-command")
+            mql: network.routes.defaults { destination gateway device metric flags }
           - uid: mondoo-linux-etc-hosts
             title: Static host entries
             docs:
@@ -228,8 +269,11 @@ packs:
                 Requires root. Returns empty on hosts using nftables natively or where access is denied.
             filters: |
               mondoo.capabilities.contains("run-command") &&
-              command("command -v iptables").exitcode == 0
-            mql: iptables.input { lineNumber chain target protocol source destination dport dportRange dports in out packets bytes }
+              iptables.installed
+            mql: |-
+              iptables.input {
+                lineNumber chain target protocol source destination dport dportRange dports in out packets bytes
+              }
           - uid: mondoo-linux-iptables-output
             title: iptables OUTPUT chain (filter table)
             docs:
@@ -239,8 +283,11 @@ packs:
                 Requires root. Returns empty on hosts using nftables natively or where access is denied.
             filters: |
               mondoo.capabilities.contains("run-command") &&
-              command("command -v iptables").exitcode == 0
-            mql: iptables.output { lineNumber chain target protocol source destination dport dportRange dports in out packets bytes }
+              iptables.installed
+            mql: |-
+              iptables.output {
+                lineNumber chain target protocol source destination dport dportRange dports in out packets bytes
+              }
           - uid: mondoo-linux-nftables-ruleset
             title: nftables ruleset
             docs:
@@ -250,7 +297,7 @@ packs:
                 Complements the iptables queries on nftables-native distributions where the legacy iptables binary is absent. Requires root. Returns empty on hosts that do not use nftables or where access is denied.
             filters: |
               mondoo.capabilities.contains("run-command") &&
-              command("command -v nft").exitcode == 0
+              nftables.installed
             mql: nftables.chains { family table name type hook policy isBaseChain rules { handle expr comment } }
       - uid: mondoo-linux-inventory-storage-group
         title: Storage & Filesystems
@@ -266,7 +313,32 @@ packs:
             title: Root volume size and filesystem type
             docs:
               desc: Returns the root volume's size and filesystem type.
+            filters: asset.family.contains("linux") && mondoo.capabilities.contains("run-command") || asset.family.contains("linux") && file("/proc/mounts").exists
             mql: mount.point("/") { size fstype }
+          - uid: mondoo-linux-block-devices
+            title: Block devices
+            docs:
+              desc: Disks, partitions, LVM volumes and LUKS mappings, with filesystem, mount points and whether each is encrypted.
+            filters: mondoo.capabilities.contains("run-command")
+            mql: lsblk.list { name type fstype label uuid mountpoints encrypted }
+          - uid: mondoo-linux-zfs-pools
+            title: ZFS pools
+            docs:
+              desc: |
+                ZFS pools with their size, allocated and free space, and health.
+
+                A pool's size is only available here: every dataset reports its own usage plus the pool's free space, so no mount reports the pool's capacity.
+            filters: mondoo.capabilities.contains("run-command") && file("/sys/module/zfs").exists
+            mql: zfs.pools { name sizeBytes allocatedBytes freeBytes health readonly }
+          - uid: mondoo-linux-zfs-datasets
+            title: ZFS datasets
+            docs:
+              desc: ZFS filesystems with their mount point, space used and available, and encryption.
+            filters: mondoo.capabilities.contains("run-command") && file("/sys/module/zfs").exists
+            mql: |-
+              zfs.datasets.where(type == "filesystem") {
+                name mountpoint mounted usedBytes availableBytes referencedBytes encryption
+              }
       - uid: mondoo-linux-inventory-hardware-group
         title: Hardware & Firmware
         filters: asset.family.contains("linux")
@@ -317,6 +389,11 @@ packs:
         title: Security & Encryption
         filters: asset.family.contains("linux")
         queries:
+          - uid: mondoo-linux-edr-agents
+            title: Endpoint security agents
+            docs:
+              desc: Recognized EDR and antivirus agents with health state.
+            mql: edr.products { id name vendor category version running enabled healthy detectedBy }
           - uid: mondoo-linux-workstation-security-permissions-on-bootloader-config-metadata
             title: Bootloader configuration metadata
             docs:
@@ -325,10 +402,18 @@ packs:
               asset.family.contains('linux') &&
               packages.where(name == /xorg|xserver|wayland/i).any(installed)
             mql: |
-              if (file("/boot/grub/grub.cfg").exists) {file("/boot/grub/grub.cfg") {dirname basename permissions}}
-              if (file("/boot/grub2/grub.cfg").exists) {file("/boot/grub2/grub.cfg") {dirname basename permissions}}
-              if (file("/boot/grub/user.cfg").exists) {file("/boot/grub/user.cfg") {dirname basename permissions}}
-              if (file("/boot/grub2/user.cfg").exists) {file("/boot/grub2/user.cfg") {dirname basename permissions}}
+              if (file("/boot/grub/grub.cfg").exists) {
+                file("/boot/grub/grub.cfg") { dirname basename permissions }
+              }
+              if (file("/boot/grub2/grub.cfg").exists) {
+                file("/boot/grub2/grub.cfg") { dirname basename permissions }
+              }
+              if (file("/boot/grub/user.cfg").exists) {
+                file("/boot/grub/user.cfg") { dirname basename permissions }
+              }
+              if (file("/boot/grub2/user.cfg").exists) {
+                file("/boot/grub2/user.cfg") { dirname basename permissions }
+              }
           - uid: mondoo-linux-workstation-security-secure-boot-is-enabled-metadata
             title: Secure Boot status
             docs:
@@ -342,18 +427,20 @@ packs:
             title: Disk encryption cipher suite
             docs:
               desc: LUKS encryption parameters for encrypted volumes.
-            filters: |
-              asset.family.contains('linux') &&
-              packages.where(name == /xorg|xserver|wayland/i).any(installed)
+            filters: asset.family.contains("linux") && mondoo.capabilities.contains("run-command") && packages.where(name == /xorg|xserver|wayland/i).any(installed)
             mql: |
-              luks.volumes { name uuid version cipher { spec keySize } keyslots.where(state == "active" || state == "ENABLED") { index kdf } }
+              luks.volumes {
+                name
+                uuid
+                version
+                cipher { spec keySize }
+                keyslots.where(state == "active" || state == "ENABLED") { index kdf }
+              }
           - uid: mondoo-linux-workstation-security-disk-encryption-metadata
             title: Disk encryption metadata
             docs:
               desc: Block devices with type, label, UUID, filesystem, mounts, and whether dm-crypt encrypts them.
-            filters: |
-              asset.family.contains('linux') &&
-              packages.where(name == /xorg|xserver|wayland/i).any(installed)
+            filters: asset.family.contains("linux") && mondoo.capabilities.contains("run-command") && packages.where(name == /xorg|xserver|wayland/i).any(installed)
             mql: |
               lsblk { name type label uuid fstype mountpoints encrypted }
           - uid: mondoo-linux-selinux-status

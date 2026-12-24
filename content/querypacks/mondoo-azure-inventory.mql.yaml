@@ -107,7 +107,10 @@ queries:
     filters: asset.platform == "azure"
     docs:
       desc: Defender for Cloud coverage and security contacts.
-    mql: azure.subscription.cloudDefender { forServers forContainers securityContacts { name notificationSources }  }
+    mql: |-
+      azure.subscription.cloudDefender {
+        forServers forContainers securityContacts { name notificationSources }
+      }
 
   - uid: mondoo-asset-inventory-azure-storageAccounts
     title: Azure Storage accounts
@@ -241,23 +244,16 @@ queries:
   - uid: mondoo-asset-inventory-azure-postgresql
     title: Azure PostgreSQL servers
     docs:
-      desc: PostgreSQL single servers and flexible servers.
+      desc: PostgreSQL flexible servers.
     variants:
       - uid: mondoo-asset-inventory-azure-postgresql-all
-      - uid: mondoo-asset-inventory-azure-postgresql-legacy
       - uid: mondoo-asset-inventory-azure-postgresql-flexible
   - uid: mondoo-asset-inventory-azure-postgresql-all
     docs:
       desc: Every PostgreSQL server in the subscription.
     filters: asset.platform == "azure"
     mql: |
-      azure.subscription.postgreSql.servers
       azure.subscription.postgreSql.flexibleServers
-  - uid: mondoo-asset-inventory-azure-postgresql-legacy
-    docs:
-      desc: A single PostgreSQL single-server asset.
-    filters: asset.platform == "azure-postgresql-server"
-    mql: azure.subscription.postgreSql.server
   - uid: mondoo-asset-inventory-azure-postgresql-flexible
     docs:
       desc: A single PostgreSQL flexible-server asset.
@@ -267,23 +263,16 @@ queries:
   - uid: mondoo-asset-inventory-azure-postgresql-firewallrules
     title: Azure PostgreSQL server firewall rules
     docs:
-      desc: Firewall rules on PostgreSQL single and flexible servers.
+      desc: Firewall rules on PostgreSQL flexible servers.
     variants:
       - uid: mondoo-asset-inventory-azure-postgresql-firewallrules-all
-      - uid: mondoo-asset-inventory-azure-postgresql-firewallrules-legacy
       - uid: mondoo-asset-inventory-azure-postgresql-firewallrules-flexible
   - uid: mondoo-asset-inventory-azure-postgresql-firewallrules-all
     docs:
       desc: Firewall rules on every PostgreSQL server.
     filters: asset.platform == "azure"
     mql: |
-      azure.subscription.postgreSql.servers { firewallRules }
       azure.subscription.postgreSql.flexibleServers { firewallRules }
-  - uid: mondoo-asset-inventory-azure-postgresql-firewallrules-legacy
-    docs:
-      desc: Firewall rules on one PostgreSQL single server.
-    filters: asset.platform == "azure-postgresql-server"
-    mql: azure.subscription.postgreSql.server.firewallRules
   - uid: mondoo-asset-inventory-azure-postgresql-firewallrules-flexible
     docs:
       desc: Firewall rules on one PostgreSQL flexible server.
@@ -293,23 +282,16 @@ queries:
   - uid: mondoo-asset-inventory-azure-mysql-firewallrules
     title: Azure MySQL server firewall rules
     docs:
-      desc: Firewall rules on MySQL single and flexible servers.
+      desc: Firewall rules on MySQL flexible servers.
     variants:
       - uid: mondoo-asset-inventory-azure-mysql-firewallrules-all
-      - uid: mondoo-asset-inventory-azure-mysql-firewallrules-legacy
       - uid: mondoo-asset-inventory-azure-mysql-firewallrules-flexible
   - uid: mondoo-asset-inventory-azure-mysql-firewallrules-all
     docs:
       desc: Firewall rules on every MySQL server.
     filters: asset.platform == "azure"
     mql: |
-      azure.subscription.mySql.servers { firewallRules }
       azure.subscription.mySql.flexibleServers { firewallRules }
-  - uid: mondoo-asset-inventory-azure-mysql-firewallrules-legacy
-    docs:
-      desc: Firewall rules on one MySQL single server.
-    filters: asset.platform == "azure-mysql-server"
-    mql: azure.subscription.mySql.server.firewallRules
   - uid: mondoo-asset-inventory-azure-mysql-firewallrules-flexible
     docs:
       desc: Firewall rules on one MySQL flexible server.
@@ -319,23 +301,16 @@ queries:
   - uid: mondoo-asset-inventory-azure-mysql
     title: Azure MySQL servers
     docs:
-      desc: MySQL single servers and flexible servers.
+      desc: MySQL flexible servers.
     variants:
       - uid: mondoo-asset-inventory-azure-mysql-all
-      - uid: mondoo-asset-inventory-azure-mysql-legacy
       - uid: mondoo-asset-inventory-azure-mysql-flexible
   - uid: mondoo-asset-inventory-azure-mysql-all
     docs:
       desc: Every MySQL server in the subscription.
     filters: asset.platform == "azure"
     mql: |
-      azure.subscription.mySql.servers
       azure.subscription.mySql.flexibleServers
-  - uid: mondoo-asset-inventory-azure-mysql-legacy
-    docs:
-      desc: A single MySQL single-server asset.
-    filters: asset.platform == "azure-mysql-server"
-    mql: azure.subscription.mySql.server
   - uid: mondoo-asset-inventory-azure-mysql-flexible
     docs:
       desc: A single MySQL flexible-server asset.
@@ -457,7 +432,7 @@ queries:
     filters: asset.platform == "azure"
     docs:
       desc: Public IP addresses with location and assigned address.
-    mql: azure.subscription.networkService.publicIpAddresses{ name location ipAddress }
+    mql: azure.subscription.networkService.publicIpAddresses { name location ipAddress }
 
   - uid: mondoo-asset-inventory-azure-virtualmachines
     title: Azure virtual machines
@@ -489,7 +464,7 @@ queries:
     docs:
       desc: Subscription VMs that boot from a managed OS disk.
     filters: asset.platform == "azure"
-    mql: azure.subscription.compute.vms.where( properties["storageProfile"]["osDisk"]["managedDisk"] != empty )
+    mql: azure.subscription.compute.vms.where(properties["storageProfile"]["osDisk"]["managedDisk"] != empty)
   - uid: mondoo-asset-inventory-azure-virtualmachines-managedDisk-single
     docs:
       desc: Whether this VM boots from a managed OS disk.
@@ -548,7 +523,15 @@ queries:
     filters: asset.platform == "azure"
     docs:
       desc: Network interfaces with NIC type, MAC, and attached VM.
-    mql: azure.subscription.network.interfaces{ name location properties['nicType'] properties['nicType'] properties['macAddress'] properties['virtualMachine']['id'] }
+    mql: |-
+      azure.subscription.network.interfaces {
+        name
+        location
+        properties['nicType']
+        properties['nicType']
+        properties['macAddress']
+        properties['virtualMachine']['id']
+      }
 
   - uid: mondoo-asset-inventory-azure-resourcegroups
     title: Azure subscription resource groups

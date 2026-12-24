@@ -3,14 +3,15 @@
 policies:
   - uid: mondoo-vmware-vsphere-esxi-security-baseline
     name: Mondoo VMware vSphere ESXi Security
-    version: 2.0.5
+    version: 2.0.8
     license: BUSL-1.1
     tags:
       mondoo.com/category: security
-      mondoo.com/platform: vmware,vmware-esxi
+      mondoo.com/platform: vmware,cloud
       mondoo.com/icon: vmware
     require:
       - provider: vsphere
+      - provider: terraform
     authors:
       - name: Mondoo, Inc.
         email: hello@mondoo.com
@@ -26,12 +27,14 @@ policies:
         If you have any suggestions for how to improve this policy, or if you need support, [join the community](https://github.com/orgs/mondoohq/discussions) in GitHub Discussions.
     groups:
       - title: Install
+        filters: asset.platform == "vmware-esxi"
         checks:
           - uid: mondoo-vmware-vsphere-esxi-security-baseline-ensure-all-loaded-esxi-kernel-modules-are-signed
           - uid: mondoo-vmware-vsphere-esxi-security-baseline-ensure-the-default-value-of-individual-salt-per-vm-is-configured
           - uid: mondoo-vmware-vsphere-esxi-security-baseline-ensure-the-image-profile-vib-acceptance-level-is-configured-properly
           - uid: mondoo-vmware-vsphere-esxi-security-baseline-ensure-uefi-secure-boot-is-enabled-on-the-esxi-host
       - title: Communication
+        filters: asset.platform == "vmware-esxi"
         checks:
           - uid: mondoo-vmware-vsphere-esxi-security-baseline-ensure-dns-is-statically-configured-on-the-esxi-host
           - uid: mondoo-vmware-vsphere-esxi-security-baseline-ensure-dvfilter-api-is-not-configured-if-not-used
@@ -42,14 +45,17 @@ policies:
           - uid: mondoo-vmware-vsphere-esxi-security-baseline-ensure-the-slp-service-is-disabled
           - uid: mondoo-vmware-vsphere-esxi-security-baseline-ensure-the-snmp-service-is-disabled
       - title: Logging
+        filters: asset.platform == "vmware-esxi"
         checks:
           - uid: mondoo-vmware-vsphere-esxi-security-baseline-ensure-persistent-logging-is-configured-for-all-esxi-hosts
           - uid: mondoo-vmware-vsphere-esxi-security-baseline-ensure-remote-logging-is-configured-for-esxi-hosts
       - title: Access
+        filters: asset.platform == "vmware-esxi"
         checks:
           - uid: mondoo-vmware-vsphere-esxi-security-baseline-ensure-account-lockout-is-set-to-15-minutes
           - uid: mondoo-vmware-vsphere-esxi-security-baseline-ensure-the-maximum-failed-login-attempts-is-set-to-5
       - title: Console
+        filters: asset.platform == "vmware-esxi"
         checks:
           - uid: mondoo-vmware-vsphere-esxi-security-baseline-ensure-idle-esxi-shell-and-ssh-sessions-time-out-after-300-seconds-or-less
           - uid: mondoo-vmware-vsphere-esxi-security-baseline-ensure-normal-lockdown-mode-is-enabled
@@ -59,9 +65,11 @@ policies:
           - uid: mondoo-vmware-vsphere-esxi-security-baseline-ensure-the-esxi-shell-is-disabled
           - uid: mondoo-vmware-vsphere-esxi-security-baseline-ensure-the-shell-services-timeout-is-set-to-1-hour-or-less
       - title: Storage
+        filters: asset.platform == "vmware-esxi"
         checks:
           - uid: mondoo-vmware-vsphere-esxi-security-baseline-ensure-bidirectional-chap-authentication-for-iscsi-traffic-is-enabled
       - title: vNetwork
+        filters: asset.platform == "vmware-esxi" || asset.family.contains("terraform")
         checks:
           - uid: mondoo-vmware-vsphere-esxi-security-baseline-ensure-port-groups-are-not-configured-to-the-value-of-the-native-vlan
           - uid: mondoo-vmware-vsphere-esxi-security-baseline-ensure-port-groups-are-not-configured-to-vlan-4095-and-0-except-for-virtual-
@@ -164,7 +172,7 @@ queries:
       compliance/soc2-2017: soc2-control-cc7-1-4
       compliance/vda-isa-5: vda-isa-5-5-2-3
     mql: |
-      vsphere.host.kernelModules.where( loaded == true ).all( signedStatus != "Unsigned" )
+      vsphere.host.kernelModules.where(loaded == true).all(signedStatus != "Unsigned")
     docs:
       desc: |
         This check verifies that every kernel module currently loaded by the VMkernel carries a signature.
@@ -247,13 +255,27 @@ queries:
       compliance/soc2-2017: soc2-control-cc6-1-4
       compliance/vda-isa-5: vda-isa-5-4-1-2
     mql: |
-      vsphere.host.properties['config']['storageDevice']['hostBusAdapter'].where( _['driver'] == 'iscsi_vmk' ).all( _['authenticationProperties']['chapAuthEnabled'] == true )
-      vsphere.host.properties['config']['storageDevice']['hostBusAdapter'].where( _['driver'] == 'iscsi_vmk' ).all( _['authenticationProperties']['chapAuthenticationType'] == 'chapRequired' )
-      vsphere.host.properties['config']['storageDevice']['hostBusAdapter'].where( _['driver'] == 'iscsi_vmk' ).all( _['authenticationProperties']['chapName'] != empty )
-      vsphere.host.properties['config']['storageDevice']['hostBusAdapter'].where( _['driver'] == 'iscsi_vmk' ).all( _['authenticationProperties']['chapSecret'] != empty )
-      vsphere.host.properties['config']['storageDevice']['hostBusAdapter'].where( _['driver'] == 'iscsi_vmk' ).all( _['authenticationProperties']['mutualChapAuthenticationType'] == 'chapRequired' )
-      vsphere.host.properties['config']['storageDevice']['hostBusAdapter'].where( _['driver'] == 'iscsi_vmk' ).all( _['authenticationProperties']['mutualChapName'] != empty )
-      vsphere.host.properties['config']['storageDevice']['hostBusAdapter'].where( _['driver'] == 'iscsi_vmk' ).all( _['authenticationProperties']['mutualChapSecret'] != empty )
+      vsphere.host.properties['config']['storageDevice']['hostBusAdapter']
+        .where(_['driver'] == 'iscsi_vmk')
+        .all(_['authenticationProperties']['chapAuthEnabled'] == true)
+      vsphere.host.properties['config']['storageDevice']['hostBusAdapter']
+        .where(_['driver'] == 'iscsi_vmk')
+        .all(_['authenticationProperties']['chapAuthenticationType'] == 'chapRequired')
+      vsphere.host.properties['config']['storageDevice']['hostBusAdapter']
+        .where(_['driver'] == 'iscsi_vmk')
+        .all(_['authenticationProperties']['chapName'] != empty)
+      vsphere.host.properties['config']['storageDevice']['hostBusAdapter']
+        .where(_['driver'] == 'iscsi_vmk')
+        .all(_['authenticationProperties']['chapSecret'] != empty)
+      vsphere.host.properties['config']['storageDevice']['hostBusAdapter']
+        .where(_['driver'] == 'iscsi_vmk')
+        .all(_['authenticationProperties']['mutualChapAuthenticationType'] == 'chapRequired')
+      vsphere.host.properties['config']['storageDevice']['hostBusAdapter']
+        .where(_['driver'] == 'iscsi_vmk')
+        .all(_['authenticationProperties']['mutualChapName'] != empty)
+      vsphere.host.properties['config']['storageDevice']['hostBusAdapter']
+        .where(_['driver'] == 'iscsi_vmk')
+        .all(_['authenticationProperties']['mutualChapSecret'] != empty)
     docs:
       desc: |
         This check verifies that every iSCSI adapter on the host uses bidirectional CHAP authentication.
@@ -758,8 +780,8 @@ queries:
       compliance/soc2-2017: soc2-control-cc7-1-1
       compliance/vda-isa-5: vda-isa-5-5-2-4
     mql: |
-      vsphere.host.services.where( key == "ntpd").all( running == true )
-      vsphere.host.services.where( key == "ntpd").all( policy == "on" )
+      vsphere.host.services.where(key == "ntpd").all(running == true)
+      vsphere.host.services.where(key == "ntpd").all(policy == "on")
     docs:
       desc: |
         This check verifies that the ESXi host keeps its clock synchronized and does so across reboots.
@@ -1178,8 +1200,8 @@ queries:
       compliance/soc2-2017: soc2-control-cc7-1-1
       compliance/vda-isa-5: vda-isa-5-5-2-3
     mql: |
-      vsphere.host.services.where( key == "TSM-SSH").all( running == false )
-      vsphere.host.services.where( key == "TSM-SSH").all( policy == "off" )
+      vsphere.host.services.where(key == "TSM-SSH").all(running == false)
+      vsphere.host.services.where(key == "TSM-SSH").all(policy == "off")
     docs:
       desc: |
         This check verifies that the SSH service on the ESXi host is stopped and set to start manually.
@@ -1503,9 +1525,9 @@ queries:
       compliance/soc2-2017: soc2-control-cc6-6-4
       compliance/vda-isa-5: vda-isa-5-5-2-3
     mql: |
-      vsphere.host.services.where( running == true ).all( ruleset != [] )
-      vsphere.host.properties['config']['firewall']['ruleset'].all( _['allowedHosts']['allIp'] == false )
-      vsphere.host.properties['config']['firewall']['ruleset'].all( _['allowedHosts']['ipNetwork'] != null )
+      vsphere.host.services.where(running == true).all(ruleset != [])
+      vsphere.host.properties['config']['firewall']['ruleset'].all(_['allowedHosts']['allIp'] == false)
+      vsphere.host.properties['config']['firewall']['ruleset'].all(_['allowedHosts']['ipNetwork'] != null)
     docs:
       desc: |
         This check verifies that the ESXi host firewall confines each enabled service to specific networks.
@@ -1667,8 +1689,8 @@ queries:
       compliance/soc2-2017: soc2-control-cc7-1-1
       compliance/vda-isa-5: vda-isa-5-5-2-3
     mql: |
-      vsphere.host.services.where( key == "TSM").all( running == false )
-      vsphere.host.services.where( key == "TSM").all( policy == "off" )
+      vsphere.host.services.where(key == "TSM").all(running == false)
+      vsphere.host.services.where(key == "TSM").all(policy == "off")
     docs:
       desc: |
         This check verifies that the ESXi shell service is stopped and set to start manually.
@@ -1967,8 +1989,8 @@ queries:
       compliance/soc2-2017: soc2-control-cc7-1-1
       compliance/vda-isa-5: vda-isa-5-5-2-3
     mql: |
-      vsphere.host.services.where( key == "slpd" ).all( running == false )
-      vsphere.host.services.where( key == "slpd" ).all( policy == "off" )
+      vsphere.host.services.where(key == "slpd").all(running == false)
+      vsphere.host.services.where(key == "slpd").all(policy == "off")
     docs:
       desc: |
         This check verifies that the Service Location Protocol daemon is stopped and will not start on its own.
@@ -2055,10 +2077,13 @@ queries:
       if (vsphere.host.snmp["Enable"] == "true") {
         vsphere.host.snmp["Communities"] == null || vsphere.host.snmp["Communities"] == ""
         vsphere.host.snmp["Targets"] == null || vsphere.host.snmp["Targets"] == ""
-        vsphere.host.snmp["Users"] != null && vsphere.host.snmp["Users"] != "" || vsphere.host.snmp["V3targets"] != null && vsphere.host.snmp["V3targets"] != ""
+        vsphere.host.snmp["Users"] != null &&
+        vsphere.host.snmp["Users"] != "" ||
+        vsphere.host.snmp["V3targets"] != null &&
+        vsphere.host.snmp["V3targets"] != ""
       } else {
-        vsphere.host.services.where( key == "snmpd" ).all( running == false )
-        vsphere.host.services.where( key == "snmpd" ).all( policy == "off" )
+        vsphere.host.services.where(key == "snmpd").all(running == false)
+        vsphere.host.services.where(key == "snmpd").all(policy == "off")
       }
     docs:
       desc: |
@@ -2537,13 +2562,17 @@ queries:
   - uid: mondoo-vmware-vsphere-esxi-security-baseline-ensure-the-vswitch-forged-transmits-policy-is-set-to-reject-vsphere
     filters: asset.platform == 'vmware-esxi'
     mql: |
-      vsphere.host.standardSwitch.all( securityPolicySettings.allowForgedTransmits == false )
-      vsphere.host.properties['config']['network']['portgroup'].all( _['computedPolicy']['security']['forgedTransmits'] == false )
+      vsphere.host.standardSwitch.all(securityPolicySettings.allowForgedTransmits == false)
+      vsphere.host.properties['config']['network']['portgroup'].all(
+        _['computedPolicy']['security']['forgedTransmits'] == false
+      )
       // The spec policy carries only explicit per-portgroup overrides and is null
       // when the portgroup inherits from the vSwitch, so this line uses != true to
       // flag only an explicit override; the computedPolicy line above enforces the
       // effective value for inheriting portgroups.
-      vsphere.host.properties['config']['network']['portgroup'].all( _['spec']['policy']['security']['forgedTransmits'] != true )
+      vsphere.host.properties['config']['network']['portgroup'].all(
+        _['spec']['policy']['security']['forgedTransmits'] != true
+      )
   - uid: mondoo-vmware-vsphere-esxi-security-baseline-ensure-the-vswitch-forged-transmits-policy-is-set-to-reject-terraform-hcl
     filters: |
       asset.platform == 'terraform-hcl' && terraform.resources.contains(nameLabel == 'vsphere_host_virtual_switch')
@@ -2568,7 +2597,7 @@ queries:
   - uid: mondoo-vmware-vsphere-esxi-security-baseline-ensure-the-vswitch-mac-address-change-policy-is-set-to-reject-vsphere
     filters: asset.platform == 'vmware-esxi'
     mql: |
-      vsphere.host.standardSwitch.all( securityPolicySettings.allowMacChanges == false )
+      vsphere.host.standardSwitch.all(securityPolicySettings.allowMacChanges == false)
   - uid: mondoo-vmware-vsphere-esxi-security-baseline-ensure-the-vswitch-mac-address-change-policy-is-set-to-reject-terraform-hcl
     filters: |
       asset.platform == 'terraform-hcl' && terraform.resources.contains(nameLabel == 'vsphere_host_virtual_switch')
@@ -2593,7 +2622,7 @@ queries:
   - uid: mondoo-vmware-vsphere-esxi-security-baseline-ensure-the-vswitch-promiscuous-mode-policy-is-set-to-reject-vsphere
     filters: asset.platform == 'vmware-esxi'
     mql: |
-      vsphere.host.standardSwitch.all( securityPolicySettings.allowPromiscuous == false )
+      vsphere.host.standardSwitch.all(securityPolicySettings.allowPromiscuous == false)
   - uid: mondoo-vmware-vsphere-esxi-security-baseline-ensure-the-vswitch-promiscuous-mode-policy-is-set-to-reject-terraform-hcl
     filters: |
       asset.platform == 'terraform-hcl' && terraform.resources.contains(nameLabel == 'vsphere_host_virtual_switch')
@@ -2618,8 +2647,8 @@ queries:
   - uid: mondoo-vmware-vsphere-esxi-security-baseline-ensure-port-groups-are-not-configured-to-the-value-of-the-native-vlan-vsphere
     filters: asset.platform == 'vmware-esxi'
     mql: |
-      vsphere.host.properties['config']['network']['portgroup'].all( _['spec']['vlanId'] >= 2 )
-      vsphere.host.properties['config']['network']['portgroup'].all( _['spec']['vlanId'] <= 4094 )
+      vsphere.host.properties['config']['network']['portgroup'].all(_['spec']['vlanId'] >= 2)
+      vsphere.host.properties['config']['network']['portgroup'].all(_['spec']['vlanId'] <= 4094)
   - uid: mondoo-vmware-vsphere-esxi-security-baseline-ensure-port-groups-are-not-configured-to-the-value-of-the-native-vlan-terraform-hcl
     filters: |
       asset.platform == 'terraform-hcl' && terraform.resources.contains(nameLabel == 'vsphere_host_port_group')
@@ -2644,8 +2673,8 @@ queries:
   - uid: mondoo-vmware-vsphere-esxi-security-baseline-ensure-port-groups-are-not-configured-to-vlan-4095-and-0-except-for-virtual-vsphere
     filters: asset.platform == 'vmware-esxi'
     mql: |
-      vsphere.host.properties['config']['network']['portgroup'].all( _['spec']['vlanId'] != 0 )
-      vsphere.host.properties['config']['network']['portgroup'].all( _['spec']['vlanId'] != 4095 )
+      vsphere.host.properties['config']['network']['portgroup'].all(_['spec']['vlanId'] != 0)
+      vsphere.host.properties['config']['network']['portgroup'].all(_['spec']['vlanId'] != 4095)
   - uid: mondoo-vmware-vsphere-esxi-security-baseline-ensure-port-groups-are-not-configured-to-vlan-4095-and-0-except-for-virtual-terraform-hcl
     filters: |
       asset.platform == 'terraform-hcl' && terraform.resources.contains(nameLabel == 'vsphere_host_port_group')

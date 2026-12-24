@@ -8,6 +8,7 @@ import (
 	"errors"
 	"fmt"
 	"os"
+	"path/filepath"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
@@ -638,6 +639,59 @@ func (s *LocalScannerSuite) TestRunIncognito_ContextCancellation() {
 	s.Error(err)
 }
 
+// --asset-name puts the name on the inventory asset, and the provider then
+// names the asset it connects to. The scanned asset must carry the name the
+// user asked for, not the provider's.
+func (s *LocalScannerSuite) TestRunIncognito_AssetNameOverride() {
+	loader := policy.DefaultBundleLoader()
+	bundle, err := loader.BundleFromPaths("./testdata/shared-query.mql.yaml")
+	s.Require().NoError(err)
+	_, err = bundle.CompileExt(context.Background(), policy.BundleCompileConf{
+		CompilerConfig: s.conf,
+		RemoveFailing:  true,
+	})
+	s.Require().NoError(err)
+
+	scanNames := func(job *Job) []string {
+		job.Bundle = bundle
+		res, err := NewLocalScanner(DisableProgressBar()).RunIncognito(context.Background(), job)
+		s.Require().NoError(err)
+		// a failed connection reports the inventory asset, name and all
+		s.Require().Empty(res.GetFull().GetErrors())
+		names := []string{}
+		for _, a := range res.GetFull().GetAssets() {
+			names = append(names, a.Name)
+		}
+		return names
+	}
+
+	// The tar connection names the asset after what it finds, whatever name
+	// the inventory asset arrived with.
+	s.Run("root asset takes the requested name", func() {
+		// absolute: the provider runs in its own process and working directory
+		tarFile, err := filepath.Abs("./testdata/asset-name.tar")
+		s.Require().NoError(err)
+		s.job.Inventory.Spec.Assets[0] = &inventory.Asset{
+			Name: "my-asset",
+			Connections: []*inventory.Config{{
+				Type:    "tar",
+				Options: map[string]string{"path": tarFile},
+			}},
+		}
+		s.job.AssetName = "my-asset"
+		s.Equal([]string{"my-asset"}, scanNames(s.job))
+	})
+
+	s.Run("discovered children keep their own names", func() {
+		s.BeforeTest("", "")
+		s.job.Inventory.Spec.Assets[0].Name = "my-asset"
+		s.job.AssetName = "my-asset"
+		names := scanNames(s.job)
+		s.Require().Len(names, 1)
+		s.NotEqual("my-asset", names[0])
+	})
+}
+
 func TestGetAssetDetectBundle(t *testing.T) {
 	bundle := getAssetDetectBundle()
 	require.NotNil(t, bundle)
@@ -866,4 +920,61 @@ func TestIsReportableChildConnectError(t *testing.T) {
 	assert.False(t, isReportableChildConnectError(noMatch))
 	assert.False(t, isReportableChildConnectError(duplicate))
 	assert.True(t, isReportableChildConnectError(errors.New("connection refused")))
+}
+
+func TestCompilesTheSameBundleOften(t *testing.T) {
+	assert.True(t, compilesTheSameBundleOften(&inventory.Asset{Connections: []*inventory.Config{{Type: "k8s"}}}),
+		"an asset of a cluster scan")
+	assert.False(t, compilesTheSameBundleOften(&inventory.Asset{Connections: []*inventory.Config{{Type: "local"}}}))
+	assert.False(t, compilesTheSameBundleOften(&inventory.Asset{Connections: []*inventory.Config{{Type: "ssh"}}}))
+	assert.False(t, compilesTheSameBundleOften(&inventory.Asset{}))
+	assert.False(t, compilesTheSameBundleOften(nil))
+}
+
+// Props from the config file arrive with lowercase names (viper lowercases the
+// keys of a map it reads), while the policy's property is camelCase. The
+// override must still reach the property, under the property's own name.
+func TestMapPropOverridesIgnoresCase(t *testing.T) {
+	tests := []struct {
+		name  string
+		props map[string]string
+		want  int
+	}{
+		{name: "exact name", props: map[string]string{"homeDir": "return '/root'"}, want: 1},
+		{name: "lowercase name from the config file", props: map[string]string{"homedir": "return '/root'"}, want: 1},
+		{name: "unknown name", props: map[string]string{"otherDir": "return '/root'"}, want: 0},
+	}
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			bundle := sharedTestBundle()
+			bundle.Policies[0].Props = []*policy.Property{{
+				Uid: "homeDir",
+				Mql: "return '/home'",
+			}}
+
+			scanner := newTestAssetScanner(t, bundle, "//assets/test-props-case")
+			scanner.job.Props = tc.props
+			require.NoError(t, scanner.prepareAsset())
+
+			compiled := bundle.CloneVT()
+			_, err := compiled.CompileExt(context.Background(), policy.BundleCompileConf{
+				CompilerConfig: scanner.services.NewCompilerConfig(),
+				Library:        scanner.services.DataLake,
+				RemoveFailing:  true,
+			})
+			require.NoError(t, err)
+
+			req, err := scanner.mapPropOverrides(compiled)
+			require.NoError(t, err)
+			require.Len(t, req.Props, tc.want)
+			if tc.want == 0 {
+				return
+			}
+			// RefreshMRN moves the name into the MRN and clears Uid.
+			assert.Equal(t, "//assets/test-props-case/properties/homeDir", req.Props[0].Mrn)
+			assert.Equal(t, "return '/root'", req.Props[0].Mql)
+			require.Len(t, req.Props[0].For, 1)
+			assert.Contains(t, req.Props[0].For[0].Mrn, "homeDir")
+		})
+	}
 }

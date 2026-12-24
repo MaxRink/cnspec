@@ -4,7 +4,7 @@
 packs:
   - uid: mondoo-asset-inventory-oci
     name: OCI Asset Inventory Pack
-    version: 1.0.0
+    version: 1.0.1
     license: BUSL-1.1
     require:
       - provider: oci
@@ -295,7 +295,9 @@ queries:
         objectEventsEnabled
         replicationEnabled
         isReadOnly
-        kmsKeyId
+        kmsKey {
+          id
+        }
         approximateCount
         approximateSize
         created
@@ -379,7 +381,14 @@ queries:
         id
         name
         state
-        routeRules
+        routes {
+          destination
+          destinationType
+          routeType
+          targetType
+          targetId
+          description
+        }
         created
       }
 
@@ -546,7 +555,13 @@ queries:
         state
         shape
         isPrivate
-        ipAddresses
+        addresses {
+          ipAddress
+          isPublic
+          reservedIp {
+            id
+          }
+        }
         isDeleteProtectionEnabled
         created
       }
@@ -995,7 +1010,7 @@ queries:
         id
         name
         state
-        modelID
+        model { id name vendor version }
         contentModerationEnabled
         piiDetectionEnabled
         promptInjectionEnabled

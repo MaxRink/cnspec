@@ -63,7 +63,7 @@ queries:
       compliance/pci-dss-4: pcidss-requirement-3-5-1
       compliance/soc2-2017: soc2-control-cc6-1-10
       compliance/vda-isa-5: vda-isa-5-5-1-1
-    mql: windows.bitlocker.volumes.all( protectionStatus["text"] == "Protected" )
+    mql: windows.bitlocker.volumes.all(protectionStatus["text"] == "Protected")
     docs:
       desc: |
         This check verifies that every BitLocker volume on the workstation reports protection as on.
@@ -276,10 +276,15 @@ queries:
       compliance/soc2-2017: soc2-control-cc7-1-1
       compliance/vda-isa-5: vda-isa-5-5-2-1
     mql: |
-      registrykey.property(path: 'HKEY_LOCAL_MACHINE\Software\Policies\Microsoft\Windows\WindowsUpdate\AU', name: 'AUOptions') {
+      registrykey.property(
+        path: 'HKEY_LOCAL_MACHINE\Software\Policies\Microsoft\Windows\WindowsUpdate\AU', name: 'AUOptions'
+      ) {
         data >= 4
       }
-      registrykey.property(path: 'HKEY_LOCAL_MACHINE\Software\Policies\Microsoft\Windows\WindowsUpdate\AU', name: 'ScheduledInstallDay') {
+      registrykey.property(
+        path: 'HKEY_LOCAL_MACHINE\Software\Policies\Microsoft\Windows\WindowsUpdate\AU',
+        name: 'ScheduledInstallDay'
+      ) {
         data == 0
       }
     docs:

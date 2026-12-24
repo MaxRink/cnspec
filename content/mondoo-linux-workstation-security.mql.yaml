@@ -3,7 +3,7 @@
 policies:
   - uid: mondoo-linux-workstation-security
     name: Mondoo Linux Workstation Security
-    version: 1.2.0
+    version: 1.2.2
     license: BUSL-1.1
     tags:
       mondoo.com/category: security
@@ -81,12 +81,7 @@ queries:
           path
           user.name == 'root'
           group.name == 'root'
-          permissions.group_readable == false
-          permissions.group_writeable == false
-          permissions.group_executable == false
-          permissions.other_readable == false
-          permissions.other_writeable == false
-          permissions.other_executable == false
+          permissions.atMost(0700)
         }
       }
 
@@ -95,55 +90,35 @@ queries:
           path
           user.name == 'root'
           group.name == 'root'
-          permissions.group_readable == false
-          permissions.group_writeable == false
-          permissions.group_executable == false
-          permissions.other_readable == false
-          permissions.other_writeable == false
-          permissions.other_executable == false
+          permissions.atMost(0700)
         }
       }
 
       if (file("/boot/grub2/grub.cfg").exists) {
-         file("/boot/grub2/grub.cfg") {
+        file("/boot/grub2/grub.cfg") {
           path
           user.name == 'root'
           group.name == 'root'
-          permissions.group_readable == false
-          permissions.group_writeable == false
-          permissions.group_executable == false
-          permissions.other_readable == false
-          permissions.other_writeable == false
-          permissions.other_executable == false
-         }
-       }
+          permissions.atMost(0700)
+        }
+      }
 
       if (file("/boot/grub/user.cfg").exists) {
         file("/boot/grub/user.cfg") {
           path
           user.name == 'root'
           group.name == 'root'
-          permissions.group_readable == false
-          permissions.group_writeable == false
-          permissions.group_executable == false
-          permissions.other_readable == false
-          permissions.other_writeable == false
-          permissions.other_executable == false
+          permissions.atMost(0700)
         }
       }
 
       if (file("/boot/grub2/user.cfg").exists) {
-         file("/boot/grub2/user.cfg") {
+        file("/boot/grub2/user.cfg") {
           path
           user.name == 'root'
           group.name == 'root'
-          permissions.group_readable == false
-          permissions.group_writeable == false
-          permissions.group_executable == false
-          permissions.other_readable == false
-          permissions.other_writeable == false
-          permissions.other_executable == false
-         }
+          permissions.atMost(0700)
+        }
       }
 
       if (file("/boot/loader/loader.conf").exists) {
@@ -151,17 +126,12 @@ queries:
           path
           user.name == 'root'
           group.name == 'root'
-          permissions.group_readable == false
-          permissions.group_writeable == false
-          permissions.group_executable == false
-          permissions.other_readable == false
-          permissions.other_writeable == false
-          permissions.other_executable == false
+          permissions.atMost(0700)
         }
       }
 
-      if(mount.list.where( fstype == 'vfat' && path == /boot/) != []) {
-        mount.list.where( fstype == 'vfat' && path == /boot/) {
+      if (mount.list.where(fstype == 'vfat' && path == /boot/) != []) {
+        mount.list.where(fstype == 'vfat' && path == /boot/) {
           device
           options['fmask'] == "0077"
         }
@@ -394,13 +364,16 @@ queries:
       compliance/soc2-2017: soc2-control-cc6-1-10
       compliance/vda-isa-5: vda-isa-5-5-1-1
     mql: |-
-      mount.point(path: "/").blockDevice.encrypted == true
-      mount.list.where(path == "/home").all(blockDevice.encrypted == true)
+      mount.list.where(path == /^\/(sysroot)?$/ && device != "composefs") != empty
+      mount.list.where(path == /^\/(sysroot)?$/ && device != "composefs").all(blockDevice.encrypted == true)
+      mount.list.where(path == /^\/(var\/)?home$/).all(blockDevice.encrypted == true)
     docs:
       desc: |
         This check verifies that the filesystems holding the operating system and the users' data sit on encrypted block devices.
 
         It resolves the block devices backing `/` and, where it is mounted separately, `/home`, then walks each device stack down to physical storage and requires every path through it to pass a `crypt` layer, the device-mapper target that an unlocked LUKS volume presents. An LVM volume on a LUKS mapping passes, however many layers sit between them. An LVM volume that spans an encrypted and an unencrypted physical volume fails, because part of its data is written in plaintext. A filesystem that no block device backs, such as a ZFS dataset or a network mount, also fails, because its encryption cannot be confirmed from the device stack. Where `/home` is part of the root filesystem rather than a separate mount, encrypting the root volume covers both.
+
+        Image-based systems such as Fedora Silverblue, Fedora CoreOS, and RHEL image mode can mount a composefs overlay at `/`. That overlay holds only file metadata, and the file contents are read from the physical root filesystem, which these systems mount at `/sysroot`. On such a system the check resolves the block device backing `/sysroot` in place of `/`. Home directories live under `/var/home` there, so a separate `/var/home` mount is held to the same requirement as `/home`.
 
         **Why this matters**
 
@@ -415,10 +388,14 @@ queries:
         Run these commands to identify the devices serving `/` and `/home` and confirm they are encrypted:
 
         ```bash
-        findmnt -n -o SOURCE /
-        findmnt -n -o SOURCE /home
-        lsblk -s -o NAME,TYPE,MOUNTPOINTS "$(findmnt -n -o SOURCE /)"
+        findmnt -n -v -o SOURCE /
+        findmnt -n -v -o SOURCE /home
+        lsblk -s -o NAME,TYPE,MOUNTPOINTS "$(findmnt -n -v -o SOURCE /)"
         ```
+
+        The `-v` option prints the bare device. Without it, `findmnt` appends the btrfs subvolume to the source, such as `/dev/nvme0n1p3[/root]`, and `lsblk` rejects that as not a block device.
+
+        On an image-based system, `findmnt` reports the source of `/` as `composefs`. Run the commands against `/sysroot` in place of `/`, and against `/var/home` in place of `/home`.
 
         The `-s` option prints the device stack upside down, from the mounted device down to the disk. Repeat the last command with the `/home` source when `/home` is a separate mount. A passing result shows a `crypt` device on every branch of each stack. A failing result shows a branch that reaches a disk, partition, or loop device without passing through a `crypt` device.
       remediation:
@@ -539,12 +516,12 @@ queries:
       compliance/soc2-2017: soc2-control-cc7-1-1
       compliance/vda-isa-5: vda-isa-5-5-2-1
     mql: |
-      parse.json(content: command('fwupdmgr get-updates -y --json').stdout).params["Devices"].length == 0
+      firmware.devices.none(releases.any(upgrade))
     docs:
       desc: |
         This check verifies that the system firmware is at the latest version its vendor has published.
 
-        The check queries `fwupdmgr` for pending updates and requires the list to be empty. The `fwupd` daemon retrieves metadata from the Linux Vendor Firmware Service, which most major hardware vendors publish to, and compares the advertised versions against what the machine currently runs. Because it needs that metadata, the check reports accurately only on a host that can reach the service, and it covers every device fwupd manages rather than the system BIOS alone.
+        The check reads the firmware releases that fwupd's update metadata lists for each device it manages, and fails when any device has a release newer than the version it runs. The `fwupd` daemon downloads that metadata from the Linux Vendor Firmware Service, which most major hardware vendors publish to. The check reads the metadata already on the host and does not download it, so it reports accurately only where the metadata is current. The `fwupd-refresh.timer` systemd unit keeps it current when enabled. The check covers every device fwupd manages rather than the system BIOS alone.
 
         **Why this matters**
 

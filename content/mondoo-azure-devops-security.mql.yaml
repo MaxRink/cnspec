@@ -3,14 +3,15 @@
 policies:
   - uid: mondoo-azure-devops-repository-security
     name: Mondoo Azure DevOps Repository Security
-    version: 1.0.0
+    version: 1.0.3
     license: BUSL-1.1
     tags:
       mondoo.com/category: security
-      mondoo.com/platform: azuredevops
+      mondoo.com/platform: azuredevops,scm
       mondoo.com/icon: azure-devops
     require:
       - provider: azuredevops
+      - provider: terraform
     authors:
       - name: Mondoo, Inc.
         email: hello@mondoo.com
@@ -68,15 +69,18 @@ policies:
         If you have any suggestions for how to improve this policy, or if you need support, [join the community](https://github.com/orgs/mondoohq/discussions) in GitHub Discussions.
     groups:
       - title: Branch policies
+        filters: asset.platform == "azuredevops-repo" || asset.family.contains("terraform")
         checks:
           - uid: mondoo-azure-devops-repository-security-default-branch-protected
           - uid: mondoo-azure-devops-repository-security-require-two-reviewers
           - uid: mondoo-azure-devops-repository-security-require-build-validation
       - title: Repository permissions
+        filters: asset.platform == "azuredevops-repo" || asset.family.contains("terraform")
         checks:
           - uid: mondoo-azure-devops-repository-security-prevent-policy-bypass
           - uid: mondoo-azure-devops-repository-security-prevent-force-pushes
       - title: Service hooks
+        filters: asset.platform == "azuredevops-repo" || asset.family.contains("terraform")
         checks:
           - uid: mondoo-azure-devops-repository-security-service-hooks-use-https
     scoring_system: highest impact
@@ -142,7 +146,7 @@ queries:
 
         ### Audit via CLI
 
-        1. List the policies that apply to the default branch:
+        1. Replace `main` with the name of your default branch, then list the policies that apply to it:
 
            ```bash
            az repos policy list --repository-id <repository-id> --branch main --project <project> --org https://dev.azure.com/<organization> --query "[?isEnabled && isBlocking].type.displayName"
@@ -191,8 +195,8 @@ queries:
     filters: asset.platform == "azuredevops-repo"
     mql: |
       azuredevops.repository.isEmpty == true ||
-        azuredevops.repository.isDisabled == true ||
-        azuredevops.repository.branches.where(isDefault == true).any(isProtected == true)
+      azuredevops.repository.isDisabled == true ||
+      azuredevops.repository.branches.where(isDefault == true).any(isProtected == true)
   - uid: mondoo-azure-devops-repository-security-default-branch-protected-terraform-hcl
     filters: asset.platform == "terraform-hcl" && terraform.resources.contains(nameLabel == /^azuredevops_branch_policy_/)
     mql: |
@@ -270,7 +274,7 @@ queries:
 
         ### Audit via CLI
 
-        1. List the minimum reviewer policies that apply to the default branch:
+        1. Replace `main` with the name of your default branch, then list the minimum reviewer policies that apply to it:
 
            ```bash
            az repos policy list --repository-id <repository-id> --branch main --project <project> --org https://dev.azure.com/<organization> --query "[?isEnabled && isBlocking && type.displayName=='Minimum number of reviewers'].settings.minimumApproverCount"
@@ -319,8 +323,10 @@ queries:
     filters: asset.platform == "azuredevops-repo"
     mql: |
       azuredevops.repository.isEmpty == true ||
-        azuredevops.repository.isDisabled == true ||
-        azuredevops.repository.branches.where(isDefault == true).any(protectionRules.requiredApprovingReviewCount >= 2)
+      azuredevops.repository.isDisabled == true ||
+      azuredevops.repository.branches
+        .where(isDefault == true)
+        .any(protectionRules.requiredApprovingReviewCount >= 2)
   - uid: mondoo-azure-devops-repository-security-require-two-reviewers-terraform-hcl
     filters: asset.platform == "terraform-hcl" && terraform.resources.contains(nameLabel == "azuredevops_branch_policy_min_reviewers")
     mql: |
@@ -332,12 +338,15 @@ queries:
   - uid: mondoo-azure-devops-repository-security-require-two-reviewers-terraform-plan
     filters: asset.platform == "terraform-plan" && terraform.plan.resourceChanges.contains(type == "azuredevops_branch_policy_min_reviewers")
     mql: |
-      terraform.plan.resourceChanges.where(type == "azuredevops_branch_policy_min_reviewers").map(change.after).all(
-        _["enabled"] != false &&
-        _["blocking"] != false &&
-        _["settings"] != empty &&
-        _["settings"].all(_["reviewer_count"] >= 2)
-      )
+      terraform.plan.resourceChanges
+        .where(type == "azuredevops_branch_policy_min_reviewers")
+        .map(change.after)
+        .all(
+          _["enabled"] != false &&
+          _["blocking"] != false &&
+          _["settings"] != empty &&
+          _["settings"].all(_["reviewer_count"] >= 2)
+        )
   - uid: mondoo-azure-devops-repository-security-require-two-reviewers-terraform-state
     filters: asset.platform == "terraform-state" && terraform.state.resources.contains(type == "azuredevops_branch_policy_min_reviewers")
     mql: |
@@ -406,7 +415,7 @@ queries:
 
         ### Audit via CLI
 
-        1. List the build and status policies that apply to the default branch:
+        1. Replace `main` with the name of your default branch, then list the build and status policies that apply to it:
 
            ```bash
            az repos policy list --repository-id <repository-id> --branch main --project <project> --org https://dev.azure.com/<organization> --query "[?isEnabled && isBlocking && (type.displayName=='Build' || type.displayName=='Status')].type.displayName"
@@ -454,26 +463,36 @@ queries:
     filters: asset.platform == "azuredevops-repo"
     mql: |
       azuredevops.repository.isEmpty == true ||
-        azuredevops.repository.isDisabled == true ||
-        azuredevops.repository.branches.where(isDefault == true).any(protectionRules.requiredStatusChecksEnabled == true)
+      azuredevops.repository.isDisabled == true ||
+      azuredevops.repository.branches
+        .where(isDefault == true)
+        .any(protectionRules.requiredStatusChecksEnabled == true)
   - uid: mondoo-azure-devops-repository-security-require-build-validation-terraform-hcl
     filters: asset.platform == "terraform-hcl" && terraform.resources.contains(nameLabel == /^azuredevops_branch_policy_(build_validation|status_check)$/)
     mql: |
-      terraform.resources.where(nameLabel == /^azuredevops_branch_policy_(build_validation|status_check)$/).all(
-        arguments["enabled"] != false && arguments["blocking"] != false
-      )
+      terraform.resources
+        .where(nameLabel == /^azuredevops_branch_policy_(build_validation|status_check)$/)
+        .all(
+          arguments["enabled"] != false && arguments["blocking"] != false
+        )
   - uid: mondoo-azure-devops-repository-security-require-build-validation-terraform-plan
     filters: asset.platform == "terraform-plan" && terraform.plan.resourceChanges.contains(type == /^azuredevops_branch_policy_(build_validation|status_check)$/)
     mql: |
-      terraform.plan.resourceChanges.where(type == /^azuredevops_branch_policy_(build_validation|status_check)$/).map(change.after).all(
-        _["enabled"] != false && _["blocking"] != false
-      )
+      terraform.plan.resourceChanges
+        .where(type == /^azuredevops_branch_policy_(build_validation|status_check)$/)
+        .map(change.after)
+        .all(
+          _["enabled"] != false && _["blocking"] != false
+        )
   - uid: mondoo-azure-devops-repository-security-require-build-validation-terraform-state
     filters: asset.platform == "terraform-state" && terraform.state.resources.contains(type == /^azuredevops_branch_policy_(build_validation|status_check)$/)
     mql: |
-      terraform.state.resources.where(type == /^azuredevops_branch_policy_(build_validation|status_check)$/).map(values).all(
-        _["enabled"] != false && _["blocking"] != false
-      )
+      terraform.state.resources
+        .where(type == /^azuredevops_branch_policy_(build_validation|status_check)$/)
+        .map(values)
+        .all(
+          _["enabled"] != false && _["blocking"] != false
+        )
   - uid: mondoo-azure-devops-repository-security-prevent-policy-bypass
     title: Ensure no user or group can bypass the branch policies of the repository
     impact: 70
@@ -578,8 +597,10 @@ queries:
     filters: asset.platform == "azuredevops-repo"
     mql: |
       azuredevops.repository.isEmpty == true ||
-        azuredevops.repository.isDisabled == true ||
-        azuredevops.repository.branches.where(isDefault == true).any(protectionRules.enforceAdminsEnabled == true)
+      azuredevops.repository.isDisabled == true ||
+      azuredevops.repository.branches
+        .where(isDefault == true)
+        .any(protectionRules.enforceAdminsEnabled == true)
   - uid: mondoo-azure-devops-repository-security-prevent-policy-bypass-terraform-hcl
     filters: asset.platform == "terraform-hcl" && terraform.resources.contains(nameLabel == "azuredevops_git_permissions")
     mql: |
@@ -704,20 +725,30 @@ queries:
     filters: asset.platform == "azuredevops-repo"
     mql: |
       azuredevops.repository.isEmpty == true ||
-        azuredevops.repository.isDisabled == true ||
-        azuredevops.repository.branches.where(isDefault == true).any(protectionRules.allowForcePushesEnabled == false)
+      azuredevops.repository.isDisabled == true ||
+      azuredevops.repository.branches
+        .where(isDefault == true)
+        .any(protectionRules.allowForcePushesEnabled == false)
   - uid: mondoo-azure-devops-repository-security-prevent-force-pushes-terraform-hcl
     filters: asset.platform == "terraform-hcl" && terraform.resources.contains(nameLabel == "azuredevops_git_permissions")
     mql: |
-      terraform.resources("azuredevops_git_permissions").all(arguments["permissions"]["ForcePush"] != "Allow")
+      terraform.resources("azuredevops_git_permissions").all(
+        arguments["permissions"]["ForcePush"] != "Allow"
+      )
   - uid: mondoo-azure-devops-repository-security-prevent-force-pushes-terraform-plan
     filters: asset.platform == "terraform-plan" && terraform.plan.resourceChanges.contains(type == "azuredevops_git_permissions")
     mql: |
-      terraform.plan.resourceChanges.where(type == "azuredevops_git_permissions").map(change.after).all(_["permissions"]["ForcePush"] != "Allow")
+      terraform.plan.resourceChanges
+        .where(type == "azuredevops_git_permissions")
+        .map(change.after)
+        .all(_["permissions"]["ForcePush"] != "Allow")
   - uid: mondoo-azure-devops-repository-security-prevent-force-pushes-terraform-state
     filters: asset.platform == "terraform-state" && terraform.state.resources.contains(type == "azuredevops_git_permissions")
     mql: |
-      terraform.state.resources.where(type == "azuredevops_git_permissions").map(values).all(_["permissions"]["ForcePush"] != "Allow")
+      terraform.state.resources
+        .where(type == "azuredevops_git_permissions")
+        .map(values)
+        .all(_["permissions"]["ForcePush"] != "Allow")
   - uid: mondoo-azure-devops-repository-security-service-hooks-use-https
     title: Ensure service hooks send repository events only over HTTPS
     impact: 70
@@ -820,8 +851,14 @@ queries:
   - uid: mondoo-azure-devops-repository-security-service-hooks-use-https-terraform-plan
     filters: asset.platform == "terraform-plan" && terraform.plan.resourceChanges.contains(type == "azuredevops_servicehook_webhook_tfs")
     mql: |
-      terraform.plan.resourceChanges.where(type == "azuredevops_servicehook_webhook_tfs").map(change.after).all(_["url"] == /^https:\/\//)
+      terraform.plan.resourceChanges
+        .where(type == "azuredevops_servicehook_webhook_tfs")
+        .map(change.after)
+        .all(_["url"] == /^https:\/\//)
   - uid: mondoo-azure-devops-repository-security-service-hooks-use-https-terraform-state
     filters: asset.platform == "terraform-state" && terraform.state.resources.contains(type == "azuredevops_servicehook_webhook_tfs")
     mql: |
-      terraform.state.resources.where(type == "azuredevops_servicehook_webhook_tfs").map(values).all(_["url"] == /^https:\/\//)
+      terraform.state.resources
+        .where(type == "azuredevops_servicehook_webhook_tfs")
+        .map(values)
+        .all(_["url"] == /^https:\/\//)

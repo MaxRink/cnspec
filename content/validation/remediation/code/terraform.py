@@ -61,14 +61,18 @@ TARGETS = {
     "exoscale": [CONTENT_DIR / "mondoo-exoscale-security.mql.yaml"],
     "hcp": [CONTENT_DIR / "mondoo-hcp-security.mql.yaml"],
     "hetzner": [CONTENT_DIR / "mondoo-hetzner-security.mql.yaml"],
+    "meraki": [CONTENT_DIR / "mondoo-meraki-security.mql.yaml"],
     "neon": [CONTENT_DIR / "mondoo-neon-security.mql.yaml"],
     "netlify": [CONTENT_DIR / "mondoo-netlify-security.mql.yaml"],
+    "opensearch": [CONTENT_DIR / "mondoo-opensearch-security.mql.yaml"],
     "openstack": [CONTENT_DIR / "mondoo-openstack-security.mql.yaml"],
     "portainer": [CONTENT_DIR / "mondoo-portainer-security.mql.yaml"],
     "snowflake": [CONTENT_DIR / "mondoo-snowflake-security.mql.yaml"],
     "stackit": [CONTENT_DIR / "mondoo-stackit-security.mql.yaml"],
+    "supabase": [CONTENT_DIR / "mondoo-supabase-security.mql.yaml"],
     "tailscale": [CONTENT_DIR / "mondoo-tailscale-security.mql.yaml"],
     "unifi": [CONTENT_DIR / "mondoo-unifi-security.mql.yaml"],
+    "vault": [CONTENT_DIR / "mondoo-vault-security.mql.yaml"],
     "vercel": [CONTENT_DIR / "mondoo-vercel-security.mql.yaml"],
     "vsphere": [
         CONTENT_DIR / "mondoo-vmware-vsphere.mql.yaml",
@@ -85,10 +89,10 @@ PROVIDER_MAP = {
     "azuredevops": ("microsoft/azuredevops", "~> 1.0"),
     "google": ("hashicorp/google", "~> 8.0"),
     "google-beta": ("hashicorp/google-beta", "~> 8.0"),
-    "oci": ("oracle/oci", "~> 9.0"),
+    "oci": ("oracle/oci", "~> 10.0"),
     "github": ("integrations/github", "~> 6.0"),
     "gitlab": ("gitlabhq/gitlab", "~> 19.0"),
-    "okta": ("okta/okta", "~> 7.0"),
+    "okta": ("okta/okta", "~> 8.0"),
     "null": ("hashicorp/null", "~> 3.0"),
     "time": ("hashicorp/time", "~> 0.14"),
     # Providers for the policies added to TARGETS above. A prefix missing
@@ -115,23 +119,27 @@ PROVIDER_MAP = {
     # Neon has no official provider. kislerdm/neon is the one Neon's own docs
     # point at, and the only one of the two community providers that carries
     # `block_public_connections`; terraform-community-providers/neon does not.
+    "meraki": ("ciscodevnet/meraki", "~> 1.17"),
     "neon": ("kislerdm/neon", "~> 0.15"),
     "netlify": ("netlify/netlify", "~> 0.4"),
+    "opensearch": ("opensearch-project/opensearch", "~> 2.0"),
     "openstack": ("terraform-provider-openstack/openstack", "~> 3.0"),
-    "portainer": ("portainer/portainer", "~> 2.0"),
+    "portainer": ("portainer/portainer", "~> 3.0"),
     "snowflake": ("snowflakedb/snowflake", "~> 2.0"),
     "stackit": ("stackitcloud/stackit", "~> 0.111"),
+    "supabase": ("supabase/supabase", "~> 1.9"),
     "tailscale": ("tailscale/tailscale", "~> 0.29"),
     "unifi": ("ubiquiti-community/unifi", "~> 0.55"),
+    "vault": ("hashicorp/vault", "~> 5.0"),
     "vercel": ("vercel/vercel", "~> 5.0"),
     "vsphere": ("hashicorp/vsphere", "~> 2.0"),
 }
 
 # tflint provider plugins (only for providers that have rulesets)
 TFLINT_PLUGIN_MAP = {
-    "aws": ("github.com/terraform-linters/tflint-ruleset-aws", "0.49.0"),
-    "azurerm": ("github.com/terraform-linters/tflint-ruleset-azurerm", "0.32.0"),
-    "google": ("github.com/terraform-linters/tflint-ruleset-google", "0.40.0"),
+    "aws": ("github.com/terraform-linters/tflint-ruleset-aws", "0.50.0"),
+    "azurerm": ("github.com/terraform-linters/tflint-ruleset-azurerm", "0.33.0"),
+    "google": ("github.com/terraform-linters/tflint-ruleset-google", "0.41.0"),
 }
 
 # Ruleset rules that do not apply to documentation snippets, keyed by plugin.
@@ -159,6 +167,13 @@ PROVIDER_EXTRA_CONFIG = {
 # unreachable release download recovers instead of failing the whole run.
 INIT_ATTEMPTS = 3
 INIT_RETRY_DELAY = 3  # seconds, multiplied by the attempt number
+
+# `terraform providers mirror` downloads from registry.terraform.io, which
+# answers HTTP 504 or "could not query provider registry" during an outage.
+# Those last longer than a GitHub hiccup, so the pause between attempts is
+# longer too: 20s, then 40s.
+MIRROR_ATTEMPTS = 3
+MIRROR_RETRY_DELAY = 20  # seconds, multiplied by the attempt number
 
 FAILURES: list[dict] = []
 
@@ -838,15 +853,21 @@ def validate_block(
         # schema pass would report that as a fault in the snippet. Such a
         # snippet keeps its tflint coverage and skips the schema check, which
         # is the same deal every provider had before PROVIDER_MAP existed.
-        if terraform_available() and all(p in PROVIDER_MAP for p in providers):
+        #
+        # The same applies to a provider in the map that could not be mirrored,
+        # because the registry was unreachable or its pin matches no release:
+        # build_provider_mirror has already warned that its snippets are not
+        # schema checked, and init against the mirror would fail every one.
+        mirror_dir = mirror_path(plugin_cache)
+        if terraform_available() and all(
+            is_mirrored(p, mirror_dir) for p in providers
+        ):
             tf_dir = tmp_path / "tfvalidate"
             tf_dir.mkdir()
             (tf_dir / "main.tf").write_text(
                 generate_wrapper(neutralize_dangling_refs(sanitized), providers)
             )
-            issues.extend(
-                run_terraform_validate(tf_dir, mirror_path(plugin_cache))
-            )
+            issues.extend(run_terraform_validate(tf_dir, mirror_dir))
 
         return block, not issues, issues
 
@@ -909,6 +930,19 @@ def mirror_path(plugin_cache: Path) -> Path:
     return Path(override) if override else plugin_cache / "tf-mirror"
 
 
+def is_mirrored(provider: str, mirror_dir: Path) -> bool:
+    """Whether `terraform init -plugin-dir` can resolve this provider.
+
+    Checks for the release archive rather than the directory, which a mirror
+    that failed partway through a download can leave behind without one.
+    """
+    if provider not in PROVIDER_MAP:
+        return False
+    source = PROVIDER_MAP[provider][0]
+    provider_dir = mirror_dir / "registry.terraform.io" / source
+    return provider_dir.is_dir() and any(provider_dir.glob("*.zip"))
+
+
 def build_provider_mirror(
     provider_sets: set[frozenset[str]], mirror_dir: Path
 ) -> None:
@@ -936,10 +970,7 @@ def build_provider_mirror(
     # A mirror handed to us by CNSPEC_TF_MIRROR is already complete for every
     # provider in PROVIDER_MAP, so rebuilding it per target, or per agent
     # sharing a checkout, is pure cost.
-    if all(
-        (mirror_dir / "registry.terraform.io" / PROVIDER_MAP[p][0]).exists()
-        for p in wanted
-    ):
+    if all(is_mirrored(p, mirror_dir) for p in wanted):
         return
 
     # One provider at a time. `terraform providers mirror` is all or nothing, so
@@ -948,29 +979,35 @@ def build_provider_mirror(
     # schema pass would silently degrade to nothing.
     for prov in sorted(wanted):
         source, constraint = PROVIDER_MAP[prov]
-        if (mirror_dir / "registry.terraform.io" / source).exists():
+        if is_mirrored(prov, mirror_dir):
             continue
         with tempfile.TemporaryDirectory(prefix="tfmirror_") as tmp:
             tmp_path = Path(tmp)
             (tmp_path / "main.tf").write_text(generate_wrapper("", {prov}))
-            try:
-                result = subprocess.run(
-                    ["terraform", "providers", "mirror", str(mirror_dir)],
-                    cwd=tmp_path, capture_output=True, text=True,
-                    timeout=1800, env=env,
-                )
-            except subprocess.TimeoutExpired:
+            failure = ""
+            for attempt in range(MIRROR_ATTEMPTS):
+                if attempt:
+                    time.sleep(MIRROR_RETRY_DELAY * attempt)
+                try:
+                    result = subprocess.run(
+                        ["terraform", "providers", "mirror", str(mirror_dir)],
+                        cwd=tmp_path, capture_output=True, text=True,
+                        timeout=1800, env=env,
+                    )
+                except subprocess.TimeoutExpired:
+                    # A 30-minute stall is not transient; retrying would only
+                    # push the shard past its job timeout.
+                    failure = "timed out after 1800s"
+                    break
+                if result.returncode == 0:
+                    failure = ""
+                    break
+                failure = first_error_line(result.stderr, result.stdout)
+            if failure:
                 print(
-                    f"Warning: mirroring {source} {constraint} timed out; "
-                    f"its snippets will not be schema checked",
-                    file=sys.stderr,
-                )
-                continue
-            if result.returncode != 0:
-                print(
-                    f"Warning: cannot mirror {source} {constraint}, so its "
-                    f"snippets will not be schema checked: "
-                    + first_error_line(result.stderr, result.stdout),
+                    f"Warning: cannot mirror {source} {constraint} "
+                    f"(after {attempt + 1} attempts), so its snippets will not "
+                    f"be schema checked: {failure}",
                     file=sys.stderr,
                 )
     # Exec every provider binary once, serially, before the workers start. The

@@ -4,14 +4,15 @@
 package scan
 
 import (
+	"errors"
+	"maps"
+	"slices"
 	"sync"
 
-	"github.com/hashicorp/go-multierror"
 	"github.com/rs/zerolog/log"
 	"go.mondoo.com/cnspec/policy"
 	"go.mondoo.com/mql/llx"
 	"go.mondoo.com/mql/providers-sdk/v1/inventory"
-	"go.mondoo.com/mql/providers-sdk/v1/upstream/gql"
 	"go.mondoo.com/mql/providers-sdk/v1/upstream/mvd"
 )
 
@@ -22,11 +23,13 @@ type AggregateReporter struct {
 	assets           map[string]*inventory.Asset
 	assetReports     map[string]*policy.Report
 	assetVulnReports map[string]*mvd.VulnReport
+	vulnAssessments  map[string]*policy.VulnAssessment
 	assetErrors      map[string]error
 	bundle           *policy.Bundle
 	resolvedPolicies map[string]*policy.ResolvedPolicy
 	exceptions       map[string]*policy.ExceptionDecisions
 	worstScore       *policy.Score
+	worstCheckScore  *policy.Score
 }
 
 func NewAggregateReporter() *AggregateReporter {
@@ -36,6 +39,7 @@ func NewAggregateReporter() *AggregateReporter {
 		assetErrors:      map[string]error{},
 		resolvedPolicies: map[string]*policy.ResolvedPolicy{},
 		assetVulnReports: map[string]*mvd.VulnReport{},
+		vulnAssessments:  map[string]*policy.VulnAssessment{},
 		exceptions:       map[string]*policy.ExceptionDecisions{},
 	}
 }
@@ -62,22 +66,23 @@ func (r *AggregateReporter) AddReport(asset *inventory.Asset, results *AssetRepo
 		r.exceptions[asset.Mrn] = results.ExceptionDecisions
 	}
 
-	if r.worstScore == nil || results.Report.Score.Value < r.worstScore.Value {
-		r.worstScore = results.Report.Score
-	}
+	r.worstScore = lowerScore(r.worstScore, results.Report.GetScore())
+	r.worstCheckScore = lowerScore(r.worstCheckScore, policy.WorstCheckScore(results.ResolvedPolicy, results.Report))
 }
 
-func (r *AggregateReporter) AddVulnReport(asset *inventory.Asset, vulnReport *gql.VulnReport) {
-	if vulnReport == nil {
+func (r *AggregateReporter) AddVulnResult(asset *inventory.Asset, assessment *policy.VulnAssessment, vulnReport *mvd.VulnReport) {
+	if assessment == nil {
 		return
 	}
-	log.Debug().Str("asset", asset.Name).Msg("add scan result to report")
+	log.Debug().Str("asset", asset.Name).Str("state", assessment.State.String()).Msg("add vulnerability result to report")
 
-	mvdVulnReport := gql.ConvertToMvdVulnReport(vulnReport)
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	r.assets[asset.Mrn] = asset
-	r.assetVulnReports[asset.Mrn] = mvdVulnReport
+	r.vulnAssessments[asset.Mrn] = assessment
+	if vulnReport != nil {
+		r.assetVulnReports[asset.Mrn] = vulnReport
+	}
 }
 
 func (r *AggregateReporter) AddScanError(asset *inventory.Asset, err error) {
@@ -108,7 +113,11 @@ func (r *AggregateReporter) Reports() *ScanResult {
 	defer r.mu.Unlock()
 	errors := make(map[string]string, len(r.assetErrors))
 	var errorDetails map[string]*llx.ErrorDetail
+	// The maps hold one entry per asset, so an asset counts once however
+	// often it was reported.
+	outcome := scanOutcome{scanned: len(r.assetReports)}
 	for k, v := range r.assetErrors {
+		outcome.addError(v)
 		errors[k] = v.Error()
 		if detail := llx.ErrorDetailOf(v); detail != nil {
 			if errorDetails == nil {
@@ -119,8 +128,9 @@ func (r *AggregateReporter) Reports() *ScanResult {
 	}
 
 	return &ScanResult{
-		Ok:         len(errors) == 0,
-		WorstScore: r.worstScore,
+		Ok:              outcome.ok(),
+		WorstScore:      r.worstScore,
+		WorstCheckScore: r.worstCheckScore,
 		Result: &ScanResult_Full{
 			Full: &policy.ReportCollection{
 				Assets:             r.assets,
@@ -130,6 +140,7 @@ func (r *AggregateReporter) Reports() *ScanResult {
 				Bundle:             r.bundle,
 				ResolvedPolicies:   r.resolvedPolicies,
 				VulnReports:        r.assetVulnReports,
+				VulnAssessments:    r.vulnAssessments,
 				ExceptionDecisions: r.exceptions,
 			},
 		},
@@ -157,10 +168,5 @@ func (r *AggregateReporter) AccumulatedBytes() (reports, resolvedPolicies, vulnR
 func (r *AggregateReporter) Error() error {
 	r.mu.Lock()
 	defer r.mu.Unlock()
-	var err error
-
-	for _, curError := range r.assetErrors {
-		err = multierror.Append(err, curError)
-	}
-	return err
+	return errors.Join(slices.Collect(maps.Values(r.assetErrors))...)
 }

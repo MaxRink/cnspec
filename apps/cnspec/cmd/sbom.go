@@ -8,6 +8,7 @@ import (
 	"context"
 	"fmt"
 	"os"
+	"strings"
 
 	"github.com/rs/zerolog/log"
 	"github.com/spf13/cobra"
@@ -25,27 +26,36 @@ func init() {
 	rootCmd.AddCommand(sbomCmd)
 	sbomCmd.Flags().String("asset-name", "", "User-override for the asset name")
 	sbomCmd.Flags().StringToString("annotation", nil, "Add an annotation to the asset in the form KEY=VALUE") // user-added, editable
-	sbomCmd.Flags().StringP("output", "o", "list", "Set output format: "+sbom.AllFormats())
+	sbomCmd.Flags().StringP("output", "o", sbom.FormatList, "Set output format: "+sbom.AllFormats())
 	sbomCmd.Flags().String("output-target", "", "Set output target to which the SBOM report will be written")
 	sbomCmd.Flags().Bool("with-evidence", false, "Include evidence for each component")
 	sbomCmd.Flags().Bool("with-cpes", false, "Generate CPEs for each component")
 	addInventoryFlags(sbomCmd, "Set the path to the inventory file. With several assets, --output-target gets one file per asset")
 }
 
+// sbomFormatList renders the output formats for the help text, one per line,
+// from the same registry --output is validated against, so the help cannot
+// list a format the command rejects or omit one it accepts.
+func sbomFormatList() string {
+	var b strings.Builder
+	for f := range strings.SplitSeq(sbom.AllFormats(), ", ") {
+		b.WriteString("- " + f)
+		if f == sbom.FormatList {
+			b.WriteString(" (default)")
+		}
+		b.WriteString("\n")
+	}
+	return b.String()
+}
+
 var sbomCmd = &cobra.Command{
 	Use:   "sbom",
-	Short: "Experimental: Generate a software bill of materials (SBOM) for a given asset",
+	Short: "Generate a software bill of materials (SBOM) for a given asset",
 	Long: `Generate a software bill of materials (SBOM) for a given asset. The SBOM
 is a representation of the asset's software components and their dependencies.
 
 The following formats are supported:
-- list (default)
-- cnquery-json
-- cyclonedx-json
-- cyclonedx-xml
-- spdx-json
-- spdx-tag-value
-
+` + sbomFormatList() + `
 To generate SBOMs for the assets of an inventory file, with the credentials
 it defines, use --inventory-file instead of a provider subcommand:
 
@@ -57,8 +67,6 @@ before the extension (sbom-0.json, sbom-1.json, ...), ordered by asset name.
 Without it, they are printed one after another. Assets that could not be
 scanned get no SBOM; they are listed and the command exits 1 after writing
 the others.
-
-Note this command is experimental and may change in the future.
 `,
 	PreRun: func(cmd *cobra.Command, args []string) {
 		bindInventoryFlags(cmd)
@@ -89,13 +97,10 @@ Note this command is experimental and may change in the future.
 			log.Fatal().Msg("unsupported output format: " + format + ". Supported formats: " + sbom.AllFormats())
 		}
 	},
-	// we have to initialize an empty run so it shows up as a runnable command in --help
-	Run: func(cmd *cobra.Command, args []string) {},
+	Run: noDefaultTarget,
 }
 
 var sbomCmdRun = func(cmd *cobra.Command, runtime *providers.Runtime, cliRes *plugin.ParseCLIRes) {
-	log.Info().Msg("This command is experimental. Please report any issues to https://github.com/mondoohq/cnspec.")
-
 	ctx := setupDebugDumps(context.Background(), "cnspec-sbom-debug")
 
 	pb, err := pack.QueryPack()

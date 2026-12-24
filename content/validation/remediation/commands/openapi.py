@@ -53,10 +53,11 @@ from common import (
 
 # None of these upstream repos ship releases — `main`/`master` is the only
 # branch and it moves — so each raw URL pins a known-good commit SHA.
-CLOUDFLARE_OPENAPI_SHA = "e91e65be9898b6bc400231f36ce77e8e7d5a02ab"
+CLOUDFLARE_OPENAPI_SHA = "6a738a000723ebf34ad1da187c84edbf0d71cfd2"
 SLACK_OPENAPI_SHA = "bc08db49625630e3585bf2f1322128ea04f2a7f3"
-GRAFANA_OPENAPI_SHA = "b1ea022bcde53f25e4825b7babea1917ae13d752"
-MONGODBATLAS_OPENAPI_SHA = "65a0014db078e1610fa7ac0b3d1dfc0e8bb5122e"
+GRAFANA_OPENAPI_SHA = "340a2f16a7b3d5b7f28552be0051d5c4416201cc"
+MONGODBATLAS_OPENAPI_SHA = "f144a229e0afc66ce3646a1d89605e5b822734ec"
+MERAKI_OPENAPI_SHA = "fb8015cc0f90d2c687af9ff0a7b2d13a672a4db6"
 
 
 def _spec_cache_path(name: str, pin: str) -> Path:
@@ -130,7 +131,13 @@ def _spec_mount(spec: dict) -> str:
         return spec["basePath"].rstrip("/")
     servers = spec.get("servers") or []
     if servers and servers[0].get("url"):
-        return urlparse(servers[0]["url"]).path.rstrip("/")
+        # A server URL may be templated, such as Meraki's
+        # `https://api.meraki.com/{basePath}`; OpenAPI resolves each
+        # variable to its `default` unless the client picks another value.
+        url = servers[0]["url"]
+        for name, var in (servers[0].get("variables") or {}).items():
+            url = url.replace("{" + name + "}", str(var.get("default", "")))
+        return urlparse(url).path.rstrip("/")
     return ""
 
 
@@ -745,6 +752,19 @@ API_PROVIDERS = {
             "pin": GRAFANA_OPENAPI_SHA,
         }],
     },
+    "codesphere": {
+        # The Codesphere policy documents its non-console fixes as `curl`
+        # calls under `- id: api` and its audit steps use the same API, so
+        # both are validated (remediation_ids + the default include_audit).
+        # Codesphere serves its spec from a live, unversioned endpoint
+        # (https://cloud.codesphere.com/api/docs), so it is checked in via
+        # upstream/dump/api_specs.py. Its `cs` CLI commands are validated
+        # separately, by the codesphere entry in cobra.py.
+        "policies": ["mondoo-codesphere-security.mql.yaml"],
+        "host": "https://cloud.codesphere.com",
+        "specs": [{"name": "codesphere", "file": "codesphere_openapi.json"}],
+        "remediation_ids": ("api",),
+    },
     "vercel": {
         # The Vercel policy documents its non-CLI fixes as `curl` calls
         # against the REST API under `- id: api`, and its audit steps use
@@ -774,6 +794,19 @@ API_PROVIDERS = {
         # the policy, so it needs evidence like this or it is hiding a bug.
         "path_exemptions": {"/storage/stores"},
     },
+    "supabase": {
+        # The Supabase policy documents its non-console fixes as `curl`
+        # calls against the Management API under `- id: api`, and its audit
+        # steps use the same API, so both are validated (remediation_ids +
+        # the default include_audit). Supabase serves its spec from a live,
+        # unversioned endpoint (https://api.supabase.com/api/v1-json), so it
+        # is checked in via upstream/dump/api_specs.py. Every path template
+        # already carries the `/v1` prefix the policy's curl URLs use.
+        "policies": ["mondoo-supabase-security.mql.yaml"],
+        "host": "https://api.supabase.com",
+        "specs": [{"name": "supabase", "file": "supabase_openapi.json"}],
+        "remediation_ids": ("api",),
+    },
     "mongodbatlas": {
         # The MongoDB Atlas policy documents its non-console fixes as
         # `curl` calls against the Atlas Administration API under
@@ -793,6 +826,27 @@ API_PROVIDERS = {
                 f"{MONGODBATLAS_OPENAPI_SHA}/openapi/v2.json"
             ),
             "pin": MONGODBATLAS_OPENAPI_SHA,
+        }],
+        "remediation_ids": ("api",),
+    },
+    "meraki": {
+        # The Meraki policy documents its non-console fixes as `curl` calls
+        # against the Dashboard API under `- id: api`, and its audit steps
+        # use the same API, so both are validated (remediation_ids + the
+        # default include_audit). Meraki publishes the Dashboard API spec in
+        # the meraki/openapi git repo, so it is downloaded at validation time
+        # from a raw URL pinned to a commit SHA. Its servers[0].url is the
+        # templated `https://api.meraki.com/{basePath}`, whose `basePath`
+        # defaults to `api/v1`, the prefix the policy's curl URLs carry.
+        "policies": ["mondoo-meraki-security.mql.yaml"],
+        "host": "https://api.meraki.com",
+        "specs": [{
+            "name": "meraki",
+            "url": (
+                "https://raw.githubusercontent.com/meraki/openapi/"
+                f"{MERAKI_OPENAPI_SHA}/openapi/spec3.json"
+            ),
+            "pin": MERAKI_OPENAPI_SHA,
         }],
         "remediation_ids": ("api",),
     },

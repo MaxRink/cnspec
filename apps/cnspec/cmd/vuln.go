@@ -5,6 +5,8 @@ package cmd
 
 import (
 	"context"
+	"errors"
+	"fmt"
 
 	"github.com/rs/zerolog/log"
 	"github.com/spf13/cobra"
@@ -26,7 +28,7 @@ const vulnUploadSource = "cnspec"
 
 func init() {
 	rootCmd.AddCommand(vulnCmd)
-	vulnCmd.Flags().StringP("output", "o", "full", "Set the output format: "+reporter.AllFormats())
+	vulnCmd.Flags().StringP("output", "o", "full", "Set the output format: "+reporter.VulnFormats())
 	vulnCmd.Flags().String("platform-id", "", "Select a specific target asset by providing its platform ID")
 
 	// we need this for config parsing but it should not be exposed to the user
@@ -54,6 +56,7 @@ var vulnCmd = &cobra.Command{
 		_ = viper.BindPFlag("inventory-ansible", cmd.Flags().Lookup("inventory-ansible"))
 		_ = viper.BindPFlag("inventory-domainlist", cmd.Flags().Lookup("inventory-domainlist"))
 	},
+	Run: noDefaultTarget,
 }
 
 var vulnCmdRun = func(cmd *cobra.Command, runtime *providers.Runtime, cliRes *plugin.ParseCLIRes) {
@@ -77,6 +80,9 @@ var vulnCmdRun = func(cmd *cobra.Command, runtime *providers.Runtime, cliRes *pl
 	printConf, err := reporter.ParseConfig(conf.OutputFormat)
 	if err != nil {
 		log.Fatal().Err(err).Msg("failed to parse config for reporter")
+	}
+	if printConf.Target() != "" {
+		log.Fatal().Msg("cnspec vuln prints to stdout only; the " + reporter.OptionFile + "= and " + reporter.OptionTarget + "= output options are not supported")
 	}
 
 	report, err := RunScan(dumpCtx, conf)
@@ -111,13 +117,7 @@ var vulnCmdRun = func(cmd *cobra.Command, runtime *providers.Runtime, cliRes *pl
 	opts := upload.Opts{ConfigPath: config.UserProvidedPath}
 	vex, err := upload.ScanSBOM(ctx, opts, bom)
 	if err != nil {
-		// Without credentials we can still report the local inventory; degrade to
-		// a clear warning rather than failing the command.
-		if upload.IsNoCredentials(err) {
-			log.Warn().Msg("no Mondoo credentials found; run `cnspec login` to enable vulnerability analysis")
-			return
-		}
-		log.Fatal().Err(err).Msg("failed to scan SBOM for vulnerabilities")
+		log.Fatal().Msg(vulnAnalysisError(err).Error())
 	}
 
 	scandump.JSON(dumpCtx, "vex", vex)
@@ -131,6 +131,16 @@ var vulnCmdRun = func(cmd *cobra.Command, runtime *providers.Runtime, cliRes *pl
 	if doUpload, _ := cmd.Flags().GetBool("upload"); doUpload {
 		uploadVulnFindings(ctx, opts, vex)
 	}
+}
+
+// vulnAnalysisError says why the platform did not analyse the SBOM. Every case
+// ends the command with a non-zero exit: nothing was analysed, and an empty
+// report with exit code 0 reads as "no vulnerabilities" to a pipeline.
+func vulnAnalysisError(err error) error {
+	if upload.IsNoCredentials(err) {
+		return errors.New("no Mondoo credentials found, so no vulnerabilities were analysed; run `cnspec login` or pass --config <path>")
+	}
+	return fmt.Errorf("failed to scan SBOM for vulnerabilities: %w", err)
 }
 
 // uploadVulnFindings emits the vulnerabilities this scan already discovered to

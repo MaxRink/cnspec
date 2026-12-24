@@ -4,7 +4,7 @@
 packs:
   - uid: mondoo-asset-inventory-aws
     name: AWS Asset Inventory Pack
-    version: 1.4.0
+    version: 1.4.2
     license: BUSL-1.1
     require:
       - provider: aws
@@ -252,7 +252,7 @@ queries:
     filters: asset.platform == "aws"
     docs:
       desc: IAM policies attached to a user, group, or role.
-    mql: aws.iam.policies.where( attachmentCount > 0 )
+    mql: aws.iam.policies.where(attachmentCount > 0)
 
   - uid: mondoo-asset-inventory-aws-iam-role-permissions
     title: IAM roles with attached policy permissions
@@ -360,7 +360,7 @@ queries:
           toPort
           ipRanges
           ipv6Ranges
-          includesPublicSource
+          openToInternet
           peers { groupId accountId }
         }
       }
@@ -382,7 +382,7 @@ queries:
           toPort
           ipRanges
           ipv6Ranges
-          includesPublicSource
+          openToInternet
           peers { groupId accountId }
         }
       }
@@ -563,7 +563,7 @@ queries:
           ipTargets
         }
         instances { instanceId }
-        exposure { internetReachable publiclyAccessible securityGroupAllowsIngress }
+        exposure { internetReachable publicNetworkAccess securityGroupAllowsIngress }
       }
 
   - uid: mondoo-asset-inventory-aws-rds-dbclusters-all-data
@@ -630,12 +630,12 @@ queries:
         publiclyAccessible
         iamDatabaseAuthentication
         storageEncrypted
-        dbClusterIdentifier
+        dbCluster { id arn }
         securityGroups { id name }
         subnets { id isPublic }
         exposure {
           internetReachable
-          publiclyAccessible
+          publicNetworkAccess
           securityGroupAllowsIngress
           openIngressRules { ipProtocol fromPort toPort ipRanges ipv6Ranges }
         }
@@ -656,12 +656,12 @@ queries:
         publiclyAccessible
         iamDatabaseAuthentication
         storageEncrypted
-        dbClusterIdentifier
+        dbCluster { id arn }
         securityGroups { id name }
         subnets { id isPublic }
         exposure {
           internetReachable
-          publiclyAccessible
+          publicNetworkAccess
           securityGroupAllowsIngress
           openIngressRules { ipProtocol fromPort toPort ipRanges ipv6Ranges }
         }

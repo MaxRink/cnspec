@@ -7,13 +7,14 @@ import (
 	"context"
 	"encoding/base64"
 	"encoding/binary"
-	"math/rand"
+	"math/rand/v2"
 	"sort"
 	"time"
 
 	"github.com/cockroachdb/errors"
 	"github.com/rs/zerolog/log"
 	"github.com/segmentio/fasthash/fnv1a"
+	"go.mondoo.com/mql"
 	"go.mondoo.com/mql/checksums"
 	"go.mondoo.com/mql/llx"
 	"go.mondoo.com/mql/logger"
@@ -289,6 +290,17 @@ func (s *LocalServices) GetDownloadURL(ctx context.Context, req *GetDownloadURLR
 	return nil, status.Error(codes.Unimplemented, "local services do not support download URLs")
 }
 
+// GetUploadVulnResult returns the vulnerability result for one upload. Only
+// the upstream analyses vulnerabilities.
+func (s *LocalServices) GetUploadVulnResult(ctx context.Context, req *GetUploadVulnResultReq) (*GetUploadVulnResultResp, error) {
+	// Only forward to upstream if we have one and are not in incognito mode
+	if s.Upstream != nil && !s.Incognito {
+		return s.Upstream.GetUploadVulnResult(ctx, req)
+	}
+
+	return nil, status.Error(codes.Unimplemented, "local services do not analyse vulnerabilities")
+}
+
 // SubmitExceptions forwards exceptions read from config files to the upstream,
 // which decides on them (ADR-0006). Without an upstream, exceptions are not
 // submitted but applied: see LocalServices.AssetExceptions.
@@ -348,6 +360,11 @@ func (s *LocalServices) RefreshAssetScores(context.Context, *RefreshAssetScoresR
 // GetScanParameters is not required for local services (no server-side scan parameters)
 func (s *LocalServices) GetScanParameters(context.Context, *GetScanParametersReq) (*ScanParameters, error) {
 	return &ScanParameters{}, nil
+}
+
+// ClaimAssets is all-scan for local services: local and incognito scans never claim
+func (s *LocalServices) ClaimAssets(context.Context, *ClaimAssetsReq) (*ClaimAssetsResp, error) {
+	return &ClaimAssetsResp{}, nil
 }
 
 // HELPER METHODS
@@ -432,14 +449,14 @@ func checksumStrings(strings ...string) string {
 
 func (s *LocalServices) resolve(ctx context.Context, policyMrn string, assetFilters []*Mquery) (*ResolvedPolicy, error) {
 	logCtx := logger.FromContext(ctx)
-	for i := 0; i < maxResolveRetry; i++ {
+	for i := range maxResolveRetry {
 		resolvedPolicy, err := s.tryResolve(ctx, policyMrn, assetFilters)
 		if err != nil {
 			if !errors.Is(err, ErrRetryResolution) {
 				return nil, err
 			}
 			if i+1 < maxResolveRetry {
-				jitter := time.Duration(rand.Int63n(int64(maxResolveRetryBackoffjitter)))
+				jitter := rand.N(maxResolveRetryBackoffjitter)
 				sleepTime := maxResolveRetryBackoff + jitter
 				logCtx.Error().Int("try", i+1).Dur("sleepTime", sleepTime).Msg("retrying policy resolution")
 				time.Sleep(sleepTime)
@@ -472,6 +489,12 @@ func (s *LocalServices) tryResolve(ctx context.Context, bundleMrn string, assetF
 	if err != nil {
 		return nil, err
 	}
+	policyFiltersV2 := mql.GetFeatures(ctx).IsActive(mql.PolicyFiltersV2)
+	if policyFiltersV2 {
+		// The same filters can resolve to another policy with the V2 filter
+		// rules, so those have cache keys of their own.
+		allFiltersChecksum = checksumStrings(allFiltersChecksum, "policy-filters-v2")
+	}
 
 	// Exceptions from config files are per asset, so a resolution that applies
 	// them is neither served from nor stored in the resolved-policy cache,
@@ -501,10 +524,7 @@ func (s *LocalServices) tryResolve(ctx context.Context, bundleMrn string, assetF
 
 	policyObj := bundleMap.Policies[bundleMrn]
 
-	matchingFilters, err := MatchingAssetFilters(bundleMrn, assetFilters, policyObj)
-	if err != nil {
-		return nil, err
-	}
+	matchingFilters, refusal := matchingFiltersOrRefusal(bundleMrn, assetFilters, policyObj, policyFiltersV2)
 
 	reportMiss := func(storedFiltersChecksum string) {
 		if events == nil || len(exceptionGroups) != 0 {
@@ -520,15 +540,26 @@ func (s *LocalServices) tryResolve(ctx context.Context, bundleMrn string, assetF
 		})
 	}
 
-	if len(matchingFilters) == 0 {
+	if refusal != nil {
 		reportMiss("")
-		return nil, NewAssetMatchError(bundleMrn, "policies", "no-matching-policy", assetFilters, policyObj.ComputedFilters)
+		return nil, refusal
 	}
 
 	resolvedPolicy, err := buildResolvedPolicy(ctx, bundleMrn, bundle, matchingFilters, now, conf)
 	if err != nil {
+		if policyFiltersV2 && status.Code(err) == codes.InvalidArgument {
+			// With the V2 rules the refusal of the asset comes from here.
+			// Other errors are failures of the build, not a miss.
+			reportMiss("")
+		}
 		return nil, err
 	}
+	// The policy is resolved with the matching filters only, but it must be
+	// stored under the key the lookup above uses. Keyed by the matching filters,
+	// a caller that sends a filter the policy does not match (e.g. one whose
+	// CodeId the policy carries from an older compiler) would never find the
+	// stored row and would resolve again on every call.
+	resolvedPolicy.FiltersChecksum = allFiltersChecksum
 	reportMiss(resolvedPolicy.FiltersChecksum)
 
 	if len(exceptionGroups) == 0 {
@@ -663,6 +694,7 @@ func mquery2executionQuery(query queryLike, props mqlc.PropsHandler, propsToChec
 		Properties: eqProps,
 		Datapoints: datapoints,
 		Code:       bundle,
+		Providers:  providersOfCompiledMql(bundle.ProviderSchemas, bundle.MinProviderVersions),
 	}
 
 	return &res, dataChecksum, nil

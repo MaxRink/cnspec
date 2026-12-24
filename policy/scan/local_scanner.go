@@ -40,7 +40,6 @@ import (
 	"go.mondoo.com/mql/providers-sdk/v1/plugin"
 	"go.mondoo.com/mql/providers-sdk/v1/recording"
 	"go.mondoo.com/mql/providers-sdk/v1/upstream"
-	"go.mondoo.com/mql/providers-sdk/v1/upstream/gql"
 	"go.mondoo.com/mql/providers-sdk/v1/upstream/health"
 	"go.mondoo.com/mql/utils/multierr"
 	ranger "go.mondoo.com/ranger-rpc"
@@ -87,6 +86,9 @@ type LocalScanner struct {
 	strict bool
 	// exceptions is how exceptions from config files are treated (ADR-0006).
 	exceptions *exceptionsConfig
+	// vulnResultsTimeout bounds the per-asset wait for the upstream's
+	// vulnerability result. Zero skips the wait.
+	vulnResultsTimeout time.Duration
 }
 
 const (
@@ -163,6 +165,16 @@ func WithStrict(strict bool) ScannerOption {
 func WithScanSource(source string) ScannerOption {
 	return func(s *LocalScanner) {
 		s.scanSource = source
+	}
+}
+
+// WithVulnResults makes the scanner wait up to timeout per asset for the
+// upstream's vulnerability result for that asset's upload. Zero, the default,
+// skips the wait: the upload is processed either way, and only a reader of
+// this scan's output needs the result.
+func WithVulnResults(timeout time.Duration) ScannerOption {
+	return func(s *LocalScanner) {
+		s.vulnResultsTimeout = timeout
 	}
 }
 
@@ -393,7 +405,7 @@ func withServerFeatures(ctx context.Context, featureNames []string) context.Cont
 	if len(featureNames) == 0 {
 		return ctx
 	}
-	log.Info().Strs("features", featureNames).Msg("server activated features")
+	log.Debug().Strs("features", featureNames).Msg("server activated features")
 	for _, name := range featureNames {
 		f, ok := mql.FeaturesValue[name]
 		if !ok {
@@ -451,6 +463,12 @@ func (s *LocalScanner) resolveServerScanParameters(ctx context.Context, upstream
 	}
 
 	ctx = withServerFeatures(ctx, resp.GetEnabledFeatures())
+	// Which features the server turned on decides, among other things,
+	// whether Windows resources are read natively or through PowerShell.
+	scandump.JSON(ctx, "server-features", map[string]any{
+		"enabled_by_server": resp.GetEnabledFeatures(),
+		"effective":         mql.GetFeatures(ctx).String(),
+	})
 	return ctx, services, spaceMrn, resp, nil
 }
 
@@ -500,15 +518,6 @@ func (s *LocalScanner) distributeJob(job *Job, ctx context.Context, upstream *up
 		return nil, err
 	}
 
-	// Ensure all required providers are installed before we try to run the scan.
-	// We only check here for bundles fetched from the server. Local policy bundles
-	// already have their requirements ensured before compilation in loadPolicies().
-	if job.Bundle != nil && upstream != nil && upstream.Creds != nil && job.Bundle.HasRequirements() {
-		if err := job.Bundle.EnsureRequirements(s.autoUpdate); err != nil {
-			return nil, errors.Wrap(err, "failed to ensure policy requirements")
-		}
-	}
-
 	// Enable staged discovery on root inventory assets so that providers
 	// supporting it can split discovery into phases (e.g. cluster first,
 	// workloads per namespace later), matching the batched scan approach.
@@ -529,7 +538,19 @@ func (s *LocalScanner) distributeJob(job *Job, ctx context.Context, upstream *up
 		return nil, err
 	}
 
-	log.Info().Msgf("discover related assets for %d asset(s)", len(job.Inventory.Spec.Assets))
+	// Ensure all required providers are installed before we try to run the scan.
+	// We only check here for bundles fetched from the server. Local policy bundles
+	// already have their requirements ensured before compilation in loadPolicies().
+	// This is after the scan parameters, because a server feature decides it:
+	// with PolicyFiltersV2 each asset installs the providers that the service
+	// names for its filters and its execution queries (policy_providers.go).
+	if installsRequirementsBeforeScan(ctx, job, upstream) {
+		if err := job.Bundle.EnsureRequirements(s.autoUpdate); err != nil {
+			return nil, errors.Wrap(err, "failed to ensure policy requirements")
+		}
+	}
+
+	log.Debug().Int("inventory_assets", len(job.Inventory.Spec.Assets)).Msg("connecting to inventory assets and discovering the assets they contain")
 	explorer, err := discovery.NewAssetExplorer(ctx, discovery.AssetExplorerConfig{
 		Inventory: job.Inventory,
 		Upstream:  upstream,
@@ -549,6 +570,15 @@ func (s *LocalScanner) distributeJob(job *Job, ctx context.Context, upstream *up
 		return reporter.Reports(), nil
 	}
 
+	// Connecting replaces the inventory asset with the one the provider built,
+	// and providers name that asset after what they found (hostname, computer
+	// name, cloud instance), so --asset-name is gone by now. Put it back on the
+	// root, the target the user named. Discovered children keep the names their
+	// provider gave them.
+	if roots := explorer.Connected(); job.AssetName != "" && len(roots) == 1 {
+		roots[0].Asset.Name = job.AssetName
+	}
+
 	multiprogress, err := createProgressBar(s.disableProgressBar)
 	if err != nil {
 		return nil, err
@@ -556,15 +586,13 @@ func (s *LocalScanner) distributeJob(job *Job, ctx context.Context, upstream *up
 
 	// start the progress bar
 	scanGroups := sync.WaitGroup{}
-	scanGroups.Add(1)
-	go func() {
-		defer scanGroups.Done()
+	scanGroups.Go(func() {
 		defer health.ReportPanic("cnspec", cnspec.Version, cnspec.Build)
 
 		if err := multiprogress.Open(); err != nil {
 			log.Error().Err(err).Msg("failed to open progress bar")
 		}
-	}()
+	})
 	// Make sure the progress bar is closed when we exit early. Calling this multiple times
 	// is safe
 	defer multiprogress.Close()
@@ -582,7 +610,7 @@ func (s *LocalScanner) distributeJob(job *Job, ctx context.Context, upstream *up
 	parallelism := resolveScanParallelism(int(job.Parallelism), rootAssets, serverMax)
 
 	maxConn := getMaxConnections()
-	log.Info().
+	log.Debug().
 		Int("max_connections", maxConn).
 		Int("parallelism", parallelism).
 		Bool("parallelism_explicit", job.Parallelism > 0).
@@ -624,6 +652,9 @@ func (s *LocalScanner) distributeJob(job *Job, ctx context.Context, upstream *up
 	batcher := newSyncBatcher(dispatcher, services, spaceMrn, s.recording, multiprogress, s.activityTrigger)
 
 	scanCtx := &scanContext{
+		claimLane:          newClaimLaneState(scanParams, services, os.Getenv(claimAssetsEnvVar)),
+		services:           services,
+		spaceMrn:           spaceMrn,
 		explorer:           explorer,
 		reporter:           reporter,
 		multiprogress:      multiprogress,
@@ -637,17 +668,7 @@ func (s *LocalScanner) distributeJob(job *Job, ctx context.Context, upstream *up
 	// NewAssetExplorer; scanSubtree will connect children one branch at a
 	// time so only one parent's children data is in memory at once.
 	for _, root := range explorer.Connected() {
-		// Register the root and its already-discovered children in the
-		// progress bar so the TODO list knows how much work is pending
-		// and doesn't close prematurely.
-		if len(root.Asset.PlatformIds) > 0 {
-			multiprogress.AddTask(root.Asset.PlatformIds[0], root.Asset)
-		}
-		for _, child := range root.Children {
-			if len(child.Asset.PlatformIds) > 0 {
-				multiprogress.AddTask(child.Asset.PlatformIds[0], child.Asset)
-			}
-		}
+		scanCtx.registerRootTasks(ctx, root)
 
 		if err := scanCtx.scanSubtree(ctx, root); err != nil {
 			return nil, err
@@ -658,14 +679,28 @@ func (s *LocalScanner) distributeJob(job *Job, ctx context.Context, upstream *up
 	scanGroups.Wait() // wait for the progress bar to finish
 
 	if scannedAssets.Load() == 0 {
-		if scanCtx.platformIdsExclude != nil {
-			log.Info().Msg("all discovered assets already reported, nothing to scan")
-			return reporter.Reports(), nil
+		if err := scanCtx.errNothingScanned(); err != nil {
+			return nil, err
 		}
-		return nil, errors.New("could not find an asset that we can connect to")
 	}
 
 	return reporter.Reports(), nil
+}
+
+// errNothingScanned is called when a run scanned no asset. It returns nil when
+// that is a normal outcome (every discovered asset was already reported, or
+// the claim lane materialized all of them server-side) and an error otherwise.
+func (sc *scanContext) errNothingScanned() error {
+	if sc.platformIdsExclude != nil {
+		log.Info().Msg("all discovered assets already reported, nothing to scan")
+		return nil
+	}
+	if sc.claimedCount > 0 {
+		log.Info().Int("claimed", sc.claimedCount).
+			Msg("all discovered assets were claimed from earlier scans, nothing to scan")
+		return nil
+	}
+	return errors.New("could not find an asset that we can connect to")
 }
 
 // scanContext holds the shared state needed while recursively walking the
@@ -683,6 +718,113 @@ type scanContext struct {
 	// Pipeline stages.
 	batcher    *syncBatcher
 	dispatcher *scanDispatcher
+
+	// claimLane is the per-run state of the pre-Connect claim lane.
+	// services and spaceMrn are what it calls ClaimAssets with;
+	// the lane is only ever active when services is non-nil.
+	claimLane *claimLaneState
+	services  *policy.Services
+	spaceMrn  string
+
+	// registeredRoots is the set of roots registerRootTasks has already run
+	// the claim lane over and reported as discovered, so scanSubtree's own
+	// pre-pass and Discovered call on the same root are skipped. Only roots
+	// are ever visited twice, so only roots are inserted;
+	// branch nodes are not retained for the whole run. It is read and written
+	// without a lock: distributeJob iterates roots sequentially and
+	// scanSubtree recurses sequentially, so access is strictly sequential.
+	registeredRoots map[*discovery.TrackedAsset]struct{}
+
+	// claimedCount is how many children the claim lane skipped this run. A
+	// run that scanned nothing but claimed something is a success. Sequential
+	// access, like registeredRoots.
+	claimedCount int
+}
+
+// registerRootTasks registers a root and its already-discovered children in the
+// progress bar so the TODO list knows how much work is pending and doesn't
+// close prematurely.
+//
+// The root's children are reported as discovered first, then the claim lane
+// runs over them, so a claimed child is counted as filtered only after it was
+// counted as discovered, and is never registered as a pending task: it would
+// sit in the TODO list until Close. scanSubtree calls the pre-pass again for
+// the same root; the visited set makes that second call free and keeps the
+// children from being reported as discovered twice.
+func (sc *scanContext) registerRootTasks(ctx context.Context, root *discovery.TrackedAsset) {
+	if len(root.Children) > 0 {
+		sc.multiprogress.Discovered(len(root.Children))
+	}
+	sc.claimSubtreeChildren(ctx, root)
+	if sc.registeredRoots == nil {
+		sc.registeredRoots = map[*discovery.TrackedAsset]struct{}{}
+	}
+	sc.registeredRoots[root] = struct{}{}
+
+	if len(root.Asset.PlatformIds) > 0 {
+		sc.multiprogress.AddTask(root.Asset.PlatformIds[0], root.Asset)
+	}
+	for _, child := range root.Children {
+		if child.Asset == nil {
+			continue // claimed by the claim lane, already resolved as filtered
+		}
+		if len(child.Asset.PlatformIds) > 0 {
+			sc.multiprogress.AddTask(child.Asset.PlatformIds[0], child.Asset)
+		}
+	}
+}
+
+// skipUnconnectedAsset resolves a child that was never connected, because the
+// claim lane found its claim records and materialized it server-side. It marks
+// the progress task filtered, counts the claim and drops the asset, and does
+// nothing else:
+//
+//   - It must not call explorer.CloseAsset. CloseAsset rejects any asset whose
+//     state is not Connected, and this one never was, so the call would only
+//     log an error.
+//   - It must not release connSem. The slot is acquired just before Connect,
+//     and a claimed child is skipped before that point, so there is no slot to
+//     give back; receiving here would steal one from a connected asset.
+//
+// skipAsset is the counterpart for assets that were connected.
+func (sc *scanContext) skipUnconnectedAsset(child *discovery.TrackedAsset) {
+	sc.multiprogress.Filtered(1)
+	sc.claimedCount++
+	child.Asset = nil
+}
+
+// claimSubtreeChildren is the lane's pre-pass, run once per subtree before its
+// children are connected. It asks the server which claim-bearing children it
+// can materialize and skips those (their Asset becomes nil, which the children
+// loop passes over). On any error it disables the lane for the rest of the run
+// and skips nothing: every child is scanned as usual, except when the error is
+// the run's own cancellation, where the lane is left as it is (the run is
+// ending, and a warning on Ctrl-C would be noise).
+//
+// It is idempotent for roots: registerRootTasks runs it for each root before
+// registering the root's children as progress tasks and records the root, so
+// scanSubtree's call on the same root returns at once, without an RPC.
+func (sc *scanContext) claimSubtreeChildren(ctx context.Context, node *discovery.TrackedAsset) {
+	if !sc.claimLane.active() {
+		return
+	}
+	if _, done := sc.registeredRoots[node]; done {
+		return
+	}
+
+	claimed, err := claimAssetsBatch(ctx, sc.services, sc.spaceMrn, node.Children)
+	if err != nil {
+		if ctx.Err() != nil {
+			return
+		}
+		sc.claimLane.disable("ClaimAssets failed", err)
+		return
+	}
+	for _, child := range node.Children {
+		if _, ok := claimed[child]; ok {
+			sc.skipUnconnectedAsset(child)
+		}
+	}
 }
 
 func (sc *scanContext) skipAsset(asset *discovery.TrackedAsset) {
@@ -717,6 +859,12 @@ func inventoryAnnotation(inv *inventory.Inventory, key string) string {
 	return inv.Metadata.Annotations[key]
 }
 
+// needsDelayedDiscovery reports whether the asset is resolved only when its
+// scan starts (a container registry image, for example).
+func needsDelayedDiscovery(asset *inventory.Asset) bool {
+	return len(asset.Connections) > 0 && asset.Connections[0].DelayDiscovery
+}
+
 // isReportableChildConnectError tells whether a failed child connection is a
 // scan error. A duplicate asset and a child its provider declined are not.
 func isReportableChildConnectError(err error) bool {
@@ -729,12 +877,37 @@ func isReportableChildConnectError(err error) bool {
 // scanDispatcher (which manages the worker pool). Branch nodes flush the
 // batcher and drain the dispatcher before recursing.
 //
-// After all children are connected and dispatched, the node itself is
-// dispatched for scanning without waiting for child scans to finish first.
-// This lets the node scan run concurrently with any still-running children.
+// The node itself is synced and dispatched first, so it scans while its
+// children connect and scan, and is known upstream before they are. Its
+// runtime stays open until the last child is connected, because children
+// connect through it. A node that needs delayed discovery is dispatched after
+// its children instead: its scan rewrites the asset the children read.
 func (sc *scanContext) scanSubtree(ctx context.Context, node *discovery.TrackedAsset) error {
-	if len(node.Children) > 0 {
+	// A registered root's children were reported by registerRootTasks.
+	if _, registered := sc.registeredRoots[node]; !registered && len(node.Children) > 0 {
 		sc.multiprogress.Discovered(len(node.Children))
+	}
+
+	// Claim lane pre-pass: once per subtree, before any child is
+	// connected.
+	sc.claimSubtreeChildren(ctx, node)
+
+	scannable := len(node.Asset.PlatformIds) > 0
+	var nodeDone <-chan struct{}
+	if scannable && !needsDelayedDiscovery(node.Asset) {
+		select {
+		case sc.connSem <- struct{}{}:
+		case <-ctx.Done():
+			sc.multiprogress.Close()
+			return ctx.Err()
+		}
+		nodeDone = sc.dispatcher.hold(node)
+		if err := sc.batcher.Add(ctx, node); err != nil {
+			return err
+		}
+		if err := sc.batcher.Flush(ctx); err != nil {
+			return err
+		}
 	}
 
 	for _, child := range node.Children {
@@ -743,6 +916,12 @@ func (sc *scanContext) scanSubtree(ctx context.Context, node *discovery.TrackedA
 			sc.multiprogress.Close()
 			return ctx.Err()
 		default:
+		}
+
+		// Claimed by the claim lane: already materialized server-side, never
+		// connected, nothing left to do.
+		if child.Asset == nil {
+			continue
 		}
 
 		// Acquire a connection slot before connecting. This limits the
@@ -812,12 +991,13 @@ func (sc *scanContext) scanSubtree(ctx context.Context, node *discovery.TrackedA
 		return err
 	}
 
-	// Dispatch the node itself for scanning. All children are already
-	// connected and dispatched, so closing the node's runtime after its
-	// scan won't interfere with child connections. The node scan runs
-	// concurrently with any still-running child scans — no need to wait
-	// for children to finish first.
-	if len(node.Asset.PlatformIds) > 0 {
+	// Every child is connected, so the node's runtime may close once its
+	// scan is over. A node not dispatched yet is dispatched now, to scan
+	// concurrently with any still-running child scans.
+	switch {
+	case nodeDone != nil:
+		sc.dispatcher.release(node)
+	case scannable:
 		select {
 		case sc.connSem <- struct{}{}:
 		case <-ctx.Done():
@@ -830,7 +1010,7 @@ func (sc *scanContext) scanSubtree(ctx context.Context, node *discovery.TrackedA
 		if err := sc.batcher.Flush(ctx); err != nil {
 			return err
 		}
-	} else {
+	default:
 		sc.multiprogress.Filtered(1)
 		nodeName := ""
 		if node.Asset != nil {
@@ -844,6 +1024,9 @@ func (sc *scanContext) scanSubtree(ctx context.Context, node *discovery.TrackedA
 
 	// Wait for all scans (children + node) to complete before returning.
 	sc.dispatcher.Wait()
+	if nodeDone != nil {
+		<-nodeDone
+	}
 
 	// Release the subtree's children references. All children have been
 	// scanned and closed, so these pointers only prevent GC. Clearing
@@ -885,6 +1068,39 @@ func syncAssetsLegacy(ctx context.Context, services *policy.Services, req *polic
 	return resp, nil
 }
 
+// recordsSomething reports whether rec is a recording the scan writes to.
+//
+// The Null recording records nothing, so there is nothing to hand the runtime.
+// Handing it over anyway replaces the recording the runtime already holds, and
+// an sbom or mock connection keeps the asset's data in that recording: the sbom
+// provider serves every package of the document through it. Replaced, each
+// query that reads it fails ("could not find an rpm database"), and an uploaded
+// SBOM reaches the platform with no packages. Incognito scans never sync, which
+// is why they kept their packages.
+func recordsSomething(rec llx.Recording) bool {
+	if rec == nil {
+		return false
+	}
+	_, isNull := rec.(recording.Null)
+	return !isNull
+}
+
+// handsOverRecording reports whether the sync should give a runtime rec, the
+// recording the scan writes to, in place of the one it holds (current).
+//
+// A runtime is given the scanner's recording before it connects (mql
+// discovery), so with --record a normal asset already holds rec and there is
+// nothing to hand over. A connection that installs a recording of its own (sbom,
+// mock) replaces it with one that serves the asset's data; replacing that one
+// again with rec would lose the data. Only a runtime that holds no recording, or
+// the Null one, takes rec.
+func handsOverRecording(current, rec llx.Recording) bool {
+	if !recordsSomething(rec) {
+		return false
+	}
+	return !recordsSomething(current)
+}
+
 // syncBatchWithUpstream synchronizes a batch of connected assets with the
 // upstream Mondoo Platform, or assigns local MRNs when running in incognito mode.
 func syncBatchWithUpstream(
@@ -894,9 +1110,10 @@ func syncBatchWithUpstream(
 	spaceMrn string,
 	rec llx.Recording,
 	trigger policy.AssetActivityTrigger,
+	vulnHints *vulnResultHints,
 ) error {
 	if services != nil {
-		log.Info().Int("batch-size", len(batch)).Msg("synchronizing assets with upstream")
+		log.Debug().Int("batch-size", len(batch)).Msg("synchronizing assets with Mondoo Platform")
 		assetsToSync := make([]*inventory.Asset, 0, len(batch))
 		for _, tracked := range batch {
 			assetsToSync = append(assetsToSync, tracked.Asset)
@@ -929,6 +1146,7 @@ func syncBatchWithUpstream(
 			if resp.Details[i].AssetMrn != "" {
 				assetMrns = append(assetMrns, resp.Details[i].AssetMrn)
 			}
+			vulnHints.record(resp.Details[i].AssetMrn, resp.Details[i].VulnResult)
 		}
 		// Concurrent with the scan it announces, and never in its way.
 		go reportAssetActivityStarted(ctx, services, spaceMrn, assetMrns, trigger)
@@ -954,11 +1172,14 @@ func syncBatchWithUpstream(
 							asset.Annotations[k] = v
 						}
 					}
+					dropRejectedAnnotations(asset, details.RejectedAnnotations)
 
-					err = tracked.Runtime.SetRecording(rec)
-					if err != nil {
-						log.Error().Err(err).Msg("could not set recording")
-						break
+					if handsOverRecording(tracked.Runtime.Recording(), rec) {
+						err = tracked.Runtime.SetRecording(rec)
+						if err != nil {
+							log.Error().Err(err).Msg("could not set recording")
+							break
+						}
 					}
 					tracked.Runtime.AssetUpdated(asset)
 					break
@@ -981,6 +1202,27 @@ func syncBatchWithUpstream(
 		}
 	}
 	return nil
+}
+
+// dropRejectedAnnotations removes each annotation the platform refused to
+// store from the asset, and warns about it, so the scan and its report carry
+// only the annotations the platform accepted. An annotation the asset no
+// longer has with the refused value stays, without a warning.
+func dropRejectedAnnotations(asset *inventory.Asset, rejected []*policy.RejectedAnnotation) {
+	for _, r := range rejected {
+		if v, ok := asset.Annotations[r.Key]; !ok || v != r.Value {
+			continue
+		}
+		delete(asset.Annotations, r.Key)
+		reason := r.Reason
+		if reason == "" {
+			reason = "the space does not allow it"
+		}
+		log.Warn().
+			Str("asset", asset.Name).
+			Str("annotation", r.Key+"="+r.Value).
+			Msg("Mondoo Platform did not store an annotation: " + reason)
+	}
 }
 
 func (s *LocalScanner) upstreamServices(ctx context.Context, conf *upstream.UpstreamConfig) *policy.Services {
@@ -1007,10 +1249,23 @@ func (s *LocalScanner) upstreamServices(ctx context.Context, conf *upstream.Upst
 func (s *LocalScanner) RunAssetJob(job *AssetJob) {
 	log.Debug().Msgf("connecting to asset %s", job.Asset.HumanName())
 
+	// The bucket upload fills in its session; the vulnerability result is
+	// asked for by it.
+	receipt := &sqlite.UploadReceipt{}
+	job.Ctx = sqlite.WithUploadReceipt(job.Ctx, receipt)
+
 	results, err := s.runMotorizedAsset(job)
 	if err != nil {
-		log.Debug().Str("asset", job.Asset.Name).Msg("could not complete scan for asset")
 		job.Reporter.AddScanError(job.Asset, err)
+		// No policy applies to this asset: it was not scanned, and nothing
+		// went wrong. The reporters keep the reason and decide whether it
+		// fails the scan (it does when nothing else was scanned).
+		if policy.IsNotApplicable(err) {
+			log.Debug().Err(err).Str("asset", job.Asset.Name).Msg("no policy applies to the asset")
+			job.ProgressReporter.NotApplicable()
+			return
+		}
+		log.Debug().Err(err).Str("asset", job.Asset.Name).Msg("could not complete scan for asset")
 		job.ProgressReporter.Score(policy.ScoreRatingTextError)
 		job.ProgressReporter.Errored()
 		return
@@ -1032,22 +1287,44 @@ func (s *LocalScanner) RunAssetJob(job *AssetJob) {
 		}
 	}()
 
-	upstream := s.upstreamServices(job.Ctx, job.UpstreamConfig)
-	// The vuln report is relevant only when we have an aggregate reporter
-	if vulnReporter, isAggregateReporter := job.Reporter.(VulnReporter); upstream != nil && isAggregateReporter {
-		// get new gql client
-		mondooClient, err := gql.NewClient(job.UpstreamConfig, s._upstreamClient.HttpClient)
-		if err != nil {
-			return
-		}
-
-		gqlVulnReport, err := mondooClient.GetVulnCompactReport(job.Asset.Mrn)
-		if err != nil {
-			log.Error().Err(err).Msg("could not get vulnerability report")
-			return
-		}
-		vulnReporter.AddVulnReport(job.Asset, gqlVulnReport)
+	// The vuln result is relevant only when we have an aggregate reporter,
+	// and someone reads this scan's output (see WithVulnResults).
+	vulnReporter, isAggregateReporter := job.Reporter.(VulnReporter)
+	if !isAggregateReporter || s.vulnResultsTimeout <= 0 {
+		return
 	}
+	// The platform said at SynchronizeAssets that this platform never has a
+	// vulnerability report: there is nothing to ask for.
+	if job.vulnResult == policy.VulnResultState_VULN_RESULT_STATE_UNSUPPORTED {
+		vulnReporter.AddVulnResult(job.Asset, &policy.VulnAssessment{
+			State:   policy.VulnResultState_VULN_RESULT_STATE_UNSUPPORTED,
+			Message: "vulnerabilities are not analyzed for this platform",
+		}, nil)
+		return
+	}
+
+	upstream := s.upstreamServices(job.Ctx, job.UpstreamConfig)
+	if upstream == nil {
+		return
+	}
+
+	// Results sent with StoreResults have no upload session, and the
+	// platform keeps no vulnerability result for them.
+	if receipt.SessionID == "" {
+		vulnReporter.AddVulnResult(job.Asset, &policy.VulnAssessment{
+			State:   policy.VulnResultState_VULN_RESULT_STATE_NOT_ASSESSED,
+			Message: "Mondoo Platform reports vulnerability results only for scans uploaded as a file",
+		}, nil)
+		return
+	}
+
+	req := &policy.GetUploadVulnResultReq{
+		UploadSessionId: receipt.SessionID,
+		ScopeMrn:        job.Asset.Mrn,
+		Platform:        job.Asset.Platform,
+	}
+	assessment, vulnReport := awaitVulnResult(job.Ctx, upstream, req, s.vulnResultsTimeout)
+	vulnReporter.AddVulnResult(job.Asset, assessment, vulnReport)
 }
 
 func (s *LocalScanner) upstreamClient(ctx context.Context, conf *upstream.UpstreamConfig) (*upstream.UpstreamClient, error) {
@@ -1074,14 +1351,12 @@ func (s *LocalScanner) runMotorizedAsset(job *AssetJob) (*AssetReport, error) {
 		}
 	}
 
-	runtimeErr := WithServices(job.Ctx, s.runtime, job.Asset, client, func(ctx context.Context, services *policy.LocalServices) error {
-		// Adopt the ctx returned from WithServices so any values the datalake
-		// stack injected (e.g. sqlite.WithOutputDir for --output-scan-db)
-		// flow into runPolicy via job.Ctx.
-		job.Ctx = ctx
-		// Reserve a per-asset debug dump directory; downstream dump calls
-		// (assetBundle, resolvedPolicy, graph dot files, etc.) write here.
-		// No-op when no scandump.Run is attached.
+	// Reserve a per-asset debug dump directory; downstream dump calls
+	// (assetBundle, resolvedPolicy, graph dot files, the asset's scan
+	// statistics, etc.) write here. Reserved before WithServices so the
+	// datalake, which records the statistics after the scan, writes into
+	// the same directory. No-op when no scandump.Run is attached.
+	{
 		var assetDir string
 		var assetErr error
 		job.Ctx, assetDir, assetErr = scandump.WithAsset(job.Ctx, job.Asset.Name)
@@ -1092,6 +1367,12 @@ func (s *LocalScanner) runMotorizedAsset(job *AssetJob) (*AssetReport, error) {
 			log.Debug().Str("asset", job.Asset.Name).Str("dir", assetDir).
 				Msg("debug dumps for this asset will be written here")
 		}
+	}
+	runtimeErr := WithServices(job.Ctx, s.runtime, job.Asset, client, func(ctx context.Context, services *policy.LocalServices) error {
+		// Adopt the ctx returned from WithServices so any values the datalake
+		// stack injected (e.g. sqlite.WithOutputDir for --output-scan-db)
+		// flow into runPolicy via job.Ctx.
+		job.Ctx = ctx
 		// The datalake builds services without knowing about the CLI, so the
 		// operator's default is applied here, where both are in scope.
 		services.Strict = s.strict
@@ -1452,6 +1733,7 @@ func (s *localAssetScanner) prepareAsset() error {
 	// The upstream bundle may contain queries for all providers in the space,
 	// but we only need the ones relevant to this asset's platform.
 	conf := s.services.NewCompilerConfig()
+	conf.Cache = compilesTheSameBundleOften(s.job.Asset)
 	bundleMap, err := bundle.CompileExt(s.job.Ctx, policy.BundleCompileConf{
 		CompilerConfig: conf,
 		Library:        s.services.DataLake,
@@ -1500,8 +1782,14 @@ func (s *localAssetScanner) prepareAsset() error {
 // mapPropOverrides reads the property MRNs off the compiled bundle, so it takes
 // the asset's own copy rather than the job's shared one: the MRNs it needs are
 // written during compilation, which no longer touches the shared bundle.
+//
+// A name matches a property exactly, or else regardless of case: props from
+// the config file reach the scan with lowercase names, because viper lowercases
+// the keys of a map it reads, while the policies' properties are camelCase.
 func (s *localAssetScanner) mapPropOverrides(bundle *policy.Bundle) (*policy.PropsReq, error) {
 	exposedProps := make(map[string][]string, len(s.job.Props))
+	// lowercase name -> the property's own name
+	propNames := make(map[string]string, len(s.job.Props))
 	for _, pol := range bundle.Policies {
 		for _, prop := range pol.Props {
 			propUid, err := policy.GetPropName(prop.Mrn)
@@ -1509,6 +1797,7 @@ func (s *localAssetScanner) mapPropOverrides(bundle *policy.Bundle) (*policy.Pro
 				return nil, fmt.Errorf("failed to get property name for %s: %w", prop.Mrn, err)
 			}
 			exposedProps[propUid] = append(exposedProps[propUid], prop.Mrn)
+			propNames[strings.ToLower(propUid)] = propUid
 		}
 	}
 
@@ -1517,11 +1806,17 @@ func (s *localAssetScanner) mapPropOverrides(bundle *policy.Bundle) (*policy.Pro
 		Props:     make([]*policy.Property, 0, len(s.job.Props)),
 	}
 	for k, v := range s.job.Props {
+		name := k
+		if _, ok := exposedProps[name]; !ok {
+			if exposed, ok := propNames[strings.ToLower(k)]; ok {
+				name = exposed
+			}
+		}
 		newProp := &policy.Property{
-			Uid: k,
+			Uid: name,
 			Mql: v,
 		}
-		forProps := exposedProps[k]
+		forProps := exposedProps[name]
 		if len(forProps) == 0 {
 			continue
 		}
@@ -1591,6 +1886,21 @@ func (s *localAssetScanner) fetchPublicRegistryBundle() error {
 	return err
 }
 
+// compilesTheSameBundleOften says whether the asset belongs to a scan that
+// compiles the same bundle for many assets against one schema, where the
+// compile cache turns every compile after the first into a copy. A cluster
+// scan is one: every workload, namespace and node of it is an asset with the
+// cluster's connection. For any other scan the cache stays off, since it keeps
+// a copy of every compiled query that a scan of one asset never uses again.
+func compilesTheSameBundleOften(asset *inventory.Asset) bool {
+	for _, conn := range asset.GetConnections() {
+		if conn.GetType() == "k8s" {
+			return true
+		}
+	}
+	return false
+}
+
 // retryUpstream runs fn under the scan's upstream retry when the asset's
 // services call the Mondoo Platform. Without an upstream, fn runs once: a local
 // error is not a network failure to wait out.
@@ -1619,22 +1929,35 @@ func (s *localAssetScanner) runPolicy() (*policy.ResolvedPolicy, error) {
 		scandump.YAML(s.job.Ctx, "assetBundle", assetBundle)
 	}
 
-	var rawFilters *policy.Mqueries
-	err := s.retryUpstream("GetPolicyFilters", func() error {
-		var err error
-		rawFilters, err = hub.GetPolicyFilters(s.job.Ctx, &policy.Mrn{Mrn: s.job.Asset.Mrn})
-		return err
-	})
-	if err != nil {
-		return nil, err
-	}
-	log.Debug().Str("asset", s.job.Asset.Mrn).Msg("client> got policy filters")
-	logger.TraceJSON(rawFilters)
-	scandump.YAML(s.job.Ctx, "policyFilters", rawFilters)
+	// The server switches PolicyFiltersV2 on for a scope. With it, the scan
+	// gets the filters with their dependencies and skips a filter when no
+	// filter it depends on matched. Without it, the scan gets and evaluates
+	// the filters as it always did.
+	var filters []*policy.Mquery
+	var err error
+	if mql.GetFeatures(s.job.Ctx).IsActive(mql.PolicyFiltersV2) {
+		filters, err = s.matchingFiltersV2(hub, 5*time.Second)
+		if err != nil {
+			return nil, err
+		}
+	} else {
+		var rawFilters *policy.Mqueries
+		err = s.retryUpstream("GetPolicyFilters", func() error {
+			var err error
+			rawFilters, err = hub.GetPolicyFilters(s.job.Ctx, &policy.Mrn{Mrn: s.job.Asset.Mrn})
+			return err
+		})
+		if err != nil {
+			return nil, err
+		}
+		log.Debug().Str("asset", s.job.Asset.Mrn).Msg("client> got policy filters")
+		logger.TraceJSON(rawFilters)
+		scandump.YAML(s.job.Ctx, "policyFilters", rawFilters)
 
-	filters, err := s.UpdateFilters(&policy.Mqueries{Items: rawFilters.Items}, 5*time.Second)
-	if err != nil {
-		return nil, err
+		filters, err = s.UpdateFilters(&policy.Mqueries{Items: rawFilters.Items}, 5*time.Second)
+		if err != nil {
+			return nil, err
+		}
 	}
 	log.Debug().Str("asset", s.job.Asset.Mrn).Msg("client> shell update filters")
 	logger.DebugJSON(filters)
@@ -1648,18 +1971,31 @@ func (s *localAssetScanner) runPolicy() (*policy.ResolvedPolicy, error) {
 
 	var resolvedPolicy *policy.ResolvedPolicy
 	err = s.retryUpstream("ResolveAndUpdateJobs", func() error {
-		var err error
-		resolvedPolicy, err = resolver.ResolveAndUpdateJobs(s.job.Ctx, &policy.UpdateAssetJobsReq{
-			AssetMrn:     s.job.Asset.Mrn,
-			AssetFilters: filters,
+		// A busy platform refuses with ResourceExhausted and a RetryInfo delay;
+		// wait that out here. Other errors go to retryUpstream as before.
+		return upstream.WithRetry(s.job.Ctx, "ResolveAndUpdateJobs", func() (bool, time.Duration, error) {
+			var err error
+			resolvedPolicy, err = resolver.ResolveAndUpdateJobs(s.job.Ctx, &policy.UpdateAssetJobsReq{
+				AssetMrn:     s.job.Asset.Mrn,
+				AssetFilters: filters,
+			})
+			if status.Code(err) != codes.ResourceExhausted {
+				return false, 0, err
+			}
+			wait, _ := upstream.RetryInfoDelay(err)
+			log.Info().Dur("retry_in", wait).Msg("Mondoo Platform is busy, retrying later")
+			return true, wait, err
 		})
-		return err
 	})
 	if err != nil {
 		return resolvedPolicy, err
 	}
 	log.Debug().Str("asset", s.job.Asset.Mrn).Msg("client> got resolved policy bundle for asset")
 	scandump.JSON(s.job.Ctx, "resolvedPolicy", resolvedPolicy)
+
+	if err := s.installProvidersOfExecutionQueries(resolvedPolicy); err != nil {
+		return nil, err
+	}
 
 	features := mql.GetFeatures(s.job.Ctx)
 	err = executor.ExecuteResolvedPolicy(s.job.Ctx, s.Runtime, resolver, s.job.Asset.Mrn, resolvedPolicy, features, s.ProgressReporter)
@@ -1733,12 +2069,11 @@ func (s *localAssetScanner) UpdateFilters(filters *policy.Mqueries, timeout time
 
 func sendErrorToMondooPlatform(serviceAccount *upstream.ServiceAccountCredentials, event *health.SendErrorReq) {
 	// 3. send error to mondoo platform
-	proxy, err := config.GetAPIProxy()
+	httpClient, err := config.NewHttpClient()
 	if err != nil {
 		log.Error().Err(err).Msg("failed to parse proxy setting")
 		return
 	}
-	httpClient := ranger.NewHttpClient(ranger.WithProxy(proxy))
 
 	plugins := []ranger.ClientPlugin{}
 	certAuth, err := upstream.NewServiceAccountRangerPlugin(serviceAccount)
@@ -1780,7 +2115,22 @@ func mustCompile(code string) *llx.CodeBundle {
 }
 
 func createProgressBar(disableProgressBar bool) (progress.MultiProgress, error) {
-	if isatty.IsTerminal(os.Stdout.Fd()) && !disableProgressBar && !strings.EqualFold(logger.GetLevel(), "debug") && !strings.EqualFold(logger.GetLevel(), "trace") {
+	if disableProgressBar {
+		return progress.NoopMultiProgress{}, nil
+	}
+
+	// An explicit stream target wins over terminal detection: a parent that
+	// asked for machine-readable progress gets it even on a pty, and the stream
+	// has its own destination, so debug logging cannot corrupt it.
+	if target := os.Getenv(progress.StreamEnvVar); target != "" {
+		stream, err := progress.NewStream(target)
+		if err != nil {
+			return nil, errors.Wrapf(err, "failed to set up %s", progress.StreamEnvVar)
+		}
+		return stream, nil
+	}
+
+	if isatty.IsTerminal(os.Stdout.Fd()) && !strings.EqualFold(logger.GetLevel(), "debug") && !strings.EqualFold(logger.GetLevel(), "trace") {
 		return progress.NewTodoList(progress.WithScore())
 	}
 	return progress.NoopMultiProgress{}, nil

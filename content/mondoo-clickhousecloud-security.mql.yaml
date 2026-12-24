@@ -3,14 +3,15 @@
 policies:
   - uid: mondoo-clickhousecloud-security
     name: Mondoo ClickHouse Cloud Security
-    version: 1.0.1
+    version: 1.0.3
     license: BUSL-1.1
     tags:
       mondoo.com/category: security
-      mondoo.com/platform: clickhousecloud
+      mondoo.com/platform: clickhousecloud,database
       mondoo.com/icon: clickhouse
     require:
       - provider: clickhousecloud
+      - provider: terraform
     authors:
       - name: Mondoo, Inc.
         email: hello@mondoo.com
@@ -24,9 +25,11 @@ policies:
         Learn more about scanning databases in the [cnspec documentation](https://mondoo.com/docs/cnspec).
     groups:
       - title: Network Access
+        filters: asset.platform == "clickhousecloud" || asset.family.contains("terraform")
         checks:
           - uid: mondoo-clickhousecloud-security-services-not-open-to-all-ips
       - title: Encryption
+        filters: asset.platform == "clickhousecloud" || asset.family.contains("terraform")
         checks:
           - uid: mondoo-clickhousecloud-security-services-encryption-at-rest
     scoring_system: highest impact
@@ -142,15 +145,21 @@ queries:
   - uid: mondoo-clickhousecloud-security-services-not-open-to-all-ips-terraform-hcl
     filters: asset.platform == "terraform-hcl" && terraform.resources.contains(nameLabel == "clickhouse_service")
     mql: |
-      terraform.resources("clickhouse_service").all(arguments["ip_access"].none(_["source"] == "0.0.0.0/0" || _["source"] == "::/0"))
+      terraform.resources("clickhouse_service").all(
+        arguments["ip_access"].none(_["source"] == "0.0.0.0/0" || _["source"] == "::/0")
+      )
   - uid: mondoo-clickhousecloud-security-services-not-open-to-all-ips-terraform-plan
     filters: asset.platform == "terraform-plan" && terraform.plan.resourceChanges.contains(type == "clickhouse_service")
     mql: |
-      terraform.plan.resourceChanges.where(type == "clickhouse_service").all(change.after["ip_access"].none(_["source"] == "0.0.0.0/0" || _["source"] == "::/0"))
+      terraform.plan.resourceChanges
+        .where(type == "clickhouse_service")
+        .all(change.after["ip_access"].none(_["source"] == "0.0.0.0/0" || _["source"] == "::/0"))
   - uid: mondoo-clickhousecloud-security-services-not-open-to-all-ips-terraform-state
     filters: asset.platform == "terraform-state" && terraform.state.resources.contains(type == "clickhouse_service")
     mql: |
-      terraform.state.resources.where(type == "clickhouse_service").all(values["ip_access"].none(_["source"] == "0.0.0.0/0" || _["source"] == "::/0"))
+      terraform.state.resources
+        .where(type == "clickhouse_service")
+        .all(values["ip_access"].none(_["source"] == "0.0.0.0/0" || _["source"] == "::/0"))
   - uid: mondoo-clickhousecloud-security-services-encryption-at-rest
     title: Ensure ClickHouse Cloud services enable transparent data encryption
     impact: 70
@@ -251,12 +260,18 @@ queries:
   - uid: mondoo-clickhousecloud-security-services-encryption-at-rest-terraform-hcl
     filters: asset.platform == "terraform-hcl" && terraform.resources.contains(nameLabel == "clickhouse_service")
     mql: |
-      terraform.resources("clickhouse_service").all(arguments["transparent_data_encryption"]["enabled"] == true)
+      terraform.resources("clickhouse_service").all(
+        arguments["transparent_data_encryption"]["enabled"] == true
+      )
   - uid: mondoo-clickhousecloud-security-services-encryption-at-rest-terraform-plan
     filters: asset.platform == "terraform-plan" && terraform.plan.resourceChanges.contains(type == "clickhouse_service")
     mql: |
-      terraform.plan.resourceChanges.where(type == "clickhouse_service").all(change.after["transparent_data_encryption"]["enabled"] == true)
+      terraform.plan.resourceChanges
+        .where(type == "clickhouse_service")
+        .all(change.after["transparent_data_encryption"]["enabled"] == true)
   - uid: mondoo-clickhousecloud-security-services-encryption-at-rest-terraform-state
     filters: asset.platform == "terraform-state" && terraform.state.resources.contains(type == "clickhouse_service")
     mql: |
-      terraform.state.resources.where(type == "clickhouse_service").all(values["transparent_data_encryption"]["enabled"] == true)
+      terraform.state.resources
+        .where(type == "clickhouse_service")
+        .all(values["transparent_data_encryption"]["enabled"] == true)

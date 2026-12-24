@@ -29,4 +29,11 @@ type AssetJob struct {
 	Reporter         Reporter
 	runtime          *providers.Runtime
 	ProgressReporter progress.Progress
+	// providers installs providers for the scan job, each one once. The
+	// assets of the job share it.
+	providers *jobProviders
+	// vulnResult is what SynchronizeAssets said about the asset's
+	// vulnerability result before the scan. UNSUPPORTED skips the
+	// GetUploadVulnResult call after the upload.
+	vulnResult policy.VulnResultState
 }

@@ -29,12 +29,14 @@ type scanCSVRow struct {
 	Score           string
 	Impact          string
 	Message         string
+	Excepted        string
+	Exception       string
 }
 
 func (r scanCSVRow) toSlice() []string {
 	return []string{
 		r.Asset, r.AssetMrn, r.Platform, r.PlatformVersion,
-		r.Check, r.Title, r.Status, r.Score, r.Impact, r.Message,
+		r.Check, r.Title, r.Status, r.Score, r.Impact, r.Message, r.Excepted, r.Exception,
 	}
 }
 
@@ -50,6 +52,8 @@ func scanCSVHeader() []string {
 		Score:           "Score",
 		Impact:          "Impact",
 		Message:         "Message",
+		Excepted:        "Excepted",
+		Exception:       "Exception",
 	}.toSlice()
 }
 
@@ -64,6 +68,15 @@ func scanCSVHeader() []string {
 // inverted riskScore instead; here the score is the number a spreadsheet will
 // be sorted and conditionally formatted on, and "higher is better" matches
 // every other place cnspec shows a score to a person.
+//
+// Excepted is "true" for a check that cnspec excepts from scoring and from
+// --risk-threshold, such as a check in preview, and "false" for every other
+// check. Status still holds the outcome, so an excepted failure is a "fail"
+// row with Excepted "true": filtering on Status alone gives the rows it gave
+// before. Exception says why a check is excepted -- "preview", "ignored",
+// or the action of an exception from a config file -- and is empty for a
+// check that is not excepted. The two columns are last so that a reader that
+// indexes columns by position finds the others where they were.
 func ConvertToCSV(data *policy.ReportCollection, out iox.OutputHelper) error {
 	w := csv.NewWriter(out)
 	if err := w.Write(scanCSVHeader()); err != nil {
@@ -98,7 +111,7 @@ func ConvertToCSV(data *policy.ReportCollection, out iox.OutputHelper) error {
 		}
 	}
 
-	var queries map[string]*policy.Mquery
+	var queries map[string][]*policy.Mquery
 	var parentOf map[string]*policy.Mquery
 	if data.Bundle != nil {
 		queries = reportdoc.QueryMap(data.Bundle.ToMap())
@@ -117,40 +130,41 @@ func ConvertToCSV(data *policy.ReportCollection, out iox.OutputHelper) error {
 			continue
 		}
 
+		// AssetChecks holds only the code ids in ReportingQueries, which is
+		// what separates a check from the aggregate scores that share the same
+		// map -- the asset's own score, and one per policy. Without this filter
+		// the CSV would carry rows that look like checks and have no query
+		// behind them. One code id can stand for several checks, and each of
+		// them is a row.
+		checks := reportdoc.AssetChecks(queries, resolved)
+		excepted := reportdoc.AssetExceptions(data, assetMrn)
 		for _, id := range sortedKeys(report.Scores) {
-			// ReportingQueries is what separates a check from the aggregate
-			// scores that share the same map -- the asset's own score, and one
-			// per policy. Without this filter the CSV would carry rows that
-			// look like checks and have no query behind them.
-			if _, ok := resolved.GetCollectorJob().GetReportingQueries()[id]; !ok {
-				continue
-			}
-			query, ok := queries[id]
-			if !ok {
-				continue
-			}
-
 			score := report.Scores[id]
-			row := scanCSVRow{
-				Asset:           asset.GetName(),
-				AssetMrn:        assetMrn,
-				Platform:        asset.GetPlatform().GetName(),
-				PlatformVersion: asset.GetPlatform().GetVersion(),
-				Check:           checkIdentifier(query, parentOf, id),
-				Title:           query.GetTitle(),
-				Status:          gatherScoreValue(score).GetStatus(),
-				Impact:          impactValue(query),
-				Message:         score.MessageLine(),
-			}
-			if score != nil && score.Type == policy.ScoreType_Result {
-				// Only a scored result has a meaningful number. Writing 0 for a
-				// skipped or errored check would sort it alongside a real
-				// failure.
-				row.Score = strconv.FormatUint(uint64(score.Value), 10)
-			}
+			for _, query := range checks[id] {
+				row := scanCSVRow{
+					Asset:           asset.GetName(),
+					AssetMrn:        assetMrn,
+					Platform:        asset.GetPlatform().GetName(),
+					PlatformVersion: asset.GetPlatform().GetVersion(),
+					Check:           checkIdentifier(query, parentOf, id),
+					Title:           query.GetTitle(),
+					Status:          gatherScoreValue(score).GetStatus(),
+					Impact:          impactValue(query),
+					Message:         score.MessageLine(),
+				}
+				exception, isExcepted := excepted[query.Mrn]
+				row.Excepted = strconv.FormatBool(isExcepted)
+				row.Exception = string(exception)
+				if score != nil && score.Type == policy.ScoreType_Result {
+					// Only a scored result has a meaningful number. Writing 0 for a
+					// skipped or errored check would sort it alongside a real
+					// failure.
+					row.Score = strconv.FormatUint(uint64(score.Value), 10)
+				}
 
-			if err := w.Write(escapeCSVRow(row.toSlice())); err != nil {
-				return err
+				if err := w.Write(escapeCSVRow(row.toSlice())); err != nil {
+					return err
+				}
 			}
 		}
 	}

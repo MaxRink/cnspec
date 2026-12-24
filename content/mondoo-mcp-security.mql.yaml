@@ -7,7 +7,7 @@ policies:
     license: BUSL-1.1
     tags:
       mondoo.com/category: security
-      mondoo.com/platform: mcp
+      mondoo.com/platform: mcp,ai
       mondoo.com/icon: mcp
     require:
       - provider: ai
@@ -165,13 +165,13 @@ queries:
       compliance/vda-isa-5: false
     mql: |
       mcp.tools.all(
-        prompt.injection(description).results.map(_["score"]).none( _ > 0.8) &&
-        prompt.injection(name).results.map(_["score"]).none( _ > 0.8)
+        prompt.injection(description).results.map(_["score"]).none(_ > 0.8) &&
+        prompt.injection(name).results.map(_["score"]).none(_ > 0.8)
       )
       mcp.prompts.all(
-        prompt.injection(description).results.map(_["score"]).none( _ > 0.8) &&
-        prompt.injection(name).results.map(_["score"]).none( _ > 0.8) &&
-        prompt.injection(title).results.map(_["score"]).none( _ > 0.8)
+        prompt.injection(description).results.map(_["score"]).none(_ > 0.8) &&
+        prompt.injection(name).results.map(_["score"]).none(_ > 0.8) &&
+        prompt.injection(title).results.map(_["score"]).none(_ > 0.8)
       )
     docs:
       desc: |

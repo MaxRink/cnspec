@@ -12,7 +12,7 @@ packs:
       - name: Mondoo, Inc
         email: hello@mondoo.com
     tags:
-      mondoo.com/platform: proxmox
+      mondoo.com/platform: proxmox,cloud
       mondoo.com/category: best-practices
       mondoo.com/icon: proxmox
     summary: Inventory Proxmox VE nodes, VMs, containers, storage, networking, and access control
@@ -149,7 +149,7 @@ queries:
     docs:
       desc: |
         Counts the running virtual machines in the cluster.
-    mql: proxmox.vms.where( status == "running" ).length
+    mql: proxmox.vms.where(status == "running").length
 
   - uid: mondoo-asset-inventory-proxmox-vms
     title: Proxmox VE virtual machines

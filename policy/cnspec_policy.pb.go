@@ -17,6 +17,7 @@ import (
 	protoreflect "google.golang.org/protobuf/reflect/protoreflect"
 	protoimpl "google.golang.org/protobuf/runtime/protoimpl"
 	anypb "google.golang.org/protobuf/types/known/anypb"
+	durationpb "google.golang.org/protobuf/types/known/durationpb"
 	timestamppb "google.golang.org/protobuf/types/known/timestamppb"
 	reflect "reflect"
 	sync "sync"
@@ -113,10 +114,10 @@ const (
 	// Experimental: BANDED scoring mechanism which creates a score based on
 	// the 4 categories of criticality (critical, high, medium, low) and
 	// positions scores so that:
-	//  1. Any critical/high issues won't generate a high score (upper limit)
-	//  2. Lower scoring categories can have an impact on the score
-	//     (e.g. 1 crit + 200 medium failures will be lower than 1 crit only)
-	//  3. A large collection of medium findings won't generate a critical score
+	// 1. Any critical/high issues won't generate a high score (upper limit)
+	// 2. Lower scoring categories can have an impact on the score
+	//    (e.g. 1 crit + 200 medium failures will be lower than 1 crit only)
+	// 3. A large collection of medium findings won't generate a critical score
 	ScoringSystem_BANDED ScoringSystem = 6
 	// Experimental: DECAYED scoring uses a scaled decay function to estimate a
 	// score value. This means that a few critical findings will quickly reduce
@@ -178,6 +179,75 @@ func (ScoringSystem) EnumDescriptor() ([]byte, []int) {
 	return file_cnspec_policy_proto_rawDescGZIP(), []int{1}
 }
 
+// PropertyKind is the kind of value a prompted property holds. Each kind has
+// fixed rules for a valid value, see PropertyPrompt.ValidateValue.
+type PropertyKind int32
+
+const (
+	PropertyKind_PROPERTY_KIND_UNSPECIFIED PropertyKind = 0
+	// A single line of text.
+	PropertyKind_PROPERTY_KIND_STRING PropertyKind = 1
+	// A list of single lines of text.
+	PropertyKind_PROPERTY_KIND_STRING_LIST PropertyKind = 2
+	// A list of host names, IPv4 or IPv6 addresses.
+	PropertyKind_PROPERTY_KIND_HOSTNAME_LIST PropertyKind = 3
+	// Multi-line text.
+	PropertyKind_PROPERTY_KIND_TEXT PropertyKind = 4
+	// One of a fixed set of values.
+	PropertyKind_PROPERTY_KIND_ENUM PropertyKind = 5
+	// An absolute file system path.
+	PropertyKind_PROPERTY_KIND_PATH PropertyKind = 6
+)
+
+// Enum value maps for PropertyKind.
+var (
+	PropertyKind_name = map[int32]string{
+		0: "PROPERTY_KIND_UNSPECIFIED",
+		1: "PROPERTY_KIND_STRING",
+		2: "PROPERTY_KIND_STRING_LIST",
+		3: "PROPERTY_KIND_HOSTNAME_LIST",
+		4: "PROPERTY_KIND_TEXT",
+		5: "PROPERTY_KIND_ENUM",
+		6: "PROPERTY_KIND_PATH",
+	}
+	PropertyKind_value = map[string]int32{
+		"PROPERTY_KIND_UNSPECIFIED":   0,
+		"PROPERTY_KIND_STRING":        1,
+		"PROPERTY_KIND_STRING_LIST":   2,
+		"PROPERTY_KIND_HOSTNAME_LIST": 3,
+		"PROPERTY_KIND_TEXT":          4,
+		"PROPERTY_KIND_ENUM":          5,
+		"PROPERTY_KIND_PATH":          6,
+	}
+)
+
+func (x PropertyKind) Enum() *PropertyKind {
+	p := new(PropertyKind)
+	*p = x
+	return p
+}
+
+func (x PropertyKind) String() string {
+	return protoimpl.X.EnumStringOf(x.Descriptor(), protoreflect.EnumNumber(x))
+}
+
+func (PropertyKind) Descriptor() protoreflect.EnumDescriptor {
+	return file_cnspec_policy_proto_enumTypes[2].Descriptor()
+}
+
+func (PropertyKind) Type() protoreflect.EnumType {
+	return &file_cnspec_policy_proto_enumTypes[2]
+}
+
+func (x PropertyKind) Number() protoreflect.EnumNumber {
+	return protoreflect.EnumNumber(x)
+}
+
+// Deprecated: Use PropertyKind.Descriptor instead.
+func (PropertyKind) EnumDescriptor() ([]byte, []int) {
+	return file_cnspec_policy_proto_rawDescGZIP(), []int{2}
+}
+
 type GroupType int32
 
 const (
@@ -226,11 +296,11 @@ func (x GroupType) String() string {
 }
 
 func (GroupType) Descriptor() protoreflect.EnumDescriptor {
-	return file_cnspec_policy_proto_enumTypes[2].Descriptor()
+	return file_cnspec_policy_proto_enumTypes[3].Descriptor()
 }
 
 func (GroupType) Type() protoreflect.EnumType {
-	return &file_cnspec_policy_proto_enumTypes[2]
+	return &file_cnspec_policy_proto_enumTypes[3]
 }
 
 func (x GroupType) Number() protoreflect.EnumNumber {
@@ -239,7 +309,7 @@ func (x GroupType) Number() protoreflect.EnumNumber {
 
 // Deprecated: Use GroupType.Descriptor instead.
 func (GroupType) EnumDescriptor() ([]byte, []int) {
-	return file_cnspec_policy_proto_rawDescGZIP(), []int{2}
+	return file_cnspec_policy_proto_rawDescGZIP(), []int{3}
 }
 
 type ScopeType int32
@@ -290,11 +360,11 @@ func (x ScopeType) String() string {
 }
 
 func (ScopeType) Descriptor() protoreflect.EnumDescriptor {
-	return file_cnspec_policy_proto_enumTypes[3].Descriptor()
+	return file_cnspec_policy_proto_enumTypes[4].Descriptor()
 }
 
 func (ScopeType) Type() protoreflect.EnumType {
-	return &file_cnspec_policy_proto_enumTypes[3]
+	return &file_cnspec_policy_proto_enumTypes[4]
 }
 
 func (x ScopeType) Number() protoreflect.EnumNumber {
@@ -303,7 +373,7 @@ func (x ScopeType) Number() protoreflect.EnumNumber {
 
 // Deprecated: Use ScopeType.Descriptor instead.
 func (ScopeType) EnumDescriptor() ([]byte, []int) {
-	return file_cnspec_policy_proto_rawDescGZIP(), []int{3}
+	return file_cnspec_policy_proto_rawDescGZIP(), []int{4}
 }
 
 type ReviewStatus int32
@@ -342,11 +412,11 @@ func (x ReviewStatus) String() string {
 }
 
 func (ReviewStatus) Descriptor() protoreflect.EnumDescriptor {
-	return file_cnspec_policy_proto_enumTypes[4].Descriptor()
+	return file_cnspec_policy_proto_enumTypes[5].Descriptor()
 }
 
 func (ReviewStatus) Type() protoreflect.EnumType {
-	return &file_cnspec_policy_proto_enumTypes[4]
+	return &file_cnspec_policy_proto_enumTypes[5]
 }
 
 func (x ReviewStatus) Number() protoreflect.EnumNumber {
@@ -355,7 +425,7 @@ func (x ReviewStatus) Number() protoreflect.EnumNumber {
 
 // Deprecated: Use ReviewStatus.Descriptor instead.
 func (ReviewStatus) EnumDescriptor() ([]byte, []int) {
-	return file_cnspec_policy_proto_rawDescGZIP(), []int{4}
+	return file_cnspec_policy_proto_rawDescGZIP(), []int{5}
 }
 
 // ServerFeature which tells us if the upstream endpoint can handle certain
@@ -394,11 +464,11 @@ func (x ServerFeature) String() string {
 }
 
 func (ServerFeature) Descriptor() protoreflect.EnumDescriptor {
-	return file_cnspec_policy_proto_enumTypes[5].Descriptor()
+	return file_cnspec_policy_proto_enumTypes[6].Descriptor()
 }
 
 func (ServerFeature) Type() protoreflect.EnumType {
-	return &file_cnspec_policy_proto_enumTypes[5]
+	return &file_cnspec_policy_proto_enumTypes[6]
 }
 
 func (x ServerFeature) Number() protoreflect.EnumNumber {
@@ -407,7 +477,7 @@ func (x ServerFeature) Number() protoreflect.EnumNumber {
 
 // Deprecated: Use ServerFeature.Descriptor instead.
 func (ServerFeature) EnumDescriptor() ([]byte, []int) {
-	return file_cnspec_policy_proto_rawDescGZIP(), []int{5}
+	return file_cnspec_policy_proto_rawDescGZIP(), []int{6}
 }
 
 // ExceptionAction is why an exception exists, as written in a config file. The
@@ -452,11 +522,11 @@ func (x ExceptionAction) String() string {
 }
 
 func (ExceptionAction) Descriptor() protoreflect.EnumDescriptor {
-	return file_cnspec_policy_proto_enumTypes[6].Descriptor()
+	return file_cnspec_policy_proto_enumTypes[7].Descriptor()
 }
 
 func (ExceptionAction) Type() protoreflect.EnumType {
-	return &file_cnspec_policy_proto_enumTypes[6]
+	return &file_cnspec_policy_proto_enumTypes[7]
 }
 
 func (x ExceptionAction) Number() protoreflect.EnumNumber {
@@ -465,7 +535,7 @@ func (x ExceptionAction) Number() protoreflect.EnumNumber {
 
 // Deprecated: Use ExceptionAction.Descriptor instead.
 func (ExceptionAction) EnumDescriptor() ([]byte, []int) {
-	return file_cnspec_policy_proto_rawDescGZIP(), []int{6}
+	return file_cnspec_policy_proto_rawDescGZIP(), []int{7}
 }
 
 type ExceptionOutcome int32
@@ -528,11 +598,11 @@ func (x ExceptionOutcome) String() string {
 }
 
 func (ExceptionOutcome) Descriptor() protoreflect.EnumDescriptor {
-	return file_cnspec_policy_proto_enumTypes[7].Descriptor()
+	return file_cnspec_policy_proto_enumTypes[8].Descriptor()
 }
 
 func (ExceptionOutcome) Type() protoreflect.EnumType {
-	return &file_cnspec_policy_proto_enumTypes[7]
+	return &file_cnspec_policy_proto_enumTypes[8]
 }
 
 func (x ExceptionOutcome) Number() protoreflect.EnumNumber {
@@ -541,7 +611,7 @@ func (x ExceptionOutcome) Number() protoreflect.EnumNumber {
 
 // Deprecated: Use ExceptionOutcome.Descriptor instead.
 func (ExceptionOutcome) EnumDescriptor() ([]byte, []int) {
-	return file_cnspec_policy_proto_rawDescGZIP(), []int{7}
+	return file_cnspec_policy_proto_rawDescGZIP(), []int{8}
 }
 
 // What kind of client reports activity on an asset.
@@ -578,11 +648,11 @@ func (x AssetActivityKind) String() string {
 }
 
 func (AssetActivityKind) Descriptor() protoreflect.EnumDescriptor {
-	return file_cnspec_policy_proto_enumTypes[8].Descriptor()
+	return file_cnspec_policy_proto_enumTypes[9].Descriptor()
 }
 
 func (AssetActivityKind) Type() protoreflect.EnumType {
-	return &file_cnspec_policy_proto_enumTypes[8]
+	return &file_cnspec_policy_proto_enumTypes[9]
 }
 
 func (x AssetActivityKind) Number() protoreflect.EnumNumber {
@@ -591,7 +661,7 @@ func (x AssetActivityKind) Number() protoreflect.EnumNumber {
 
 // Deprecated: Use AssetActivityKind.Descriptor instead.
 func (AssetActivityKind) EnumDescriptor() ([]byte, []int) {
-	return file_cnspec_policy_proto_rawDescGZIP(), []int{8}
+	return file_cnspec_policy_proto_rawDescGZIP(), []int{9}
 }
 
 // How the reported activity came to run, as the client understands it.
@@ -634,11 +704,11 @@ func (x AssetActivityTrigger) String() string {
 }
 
 func (AssetActivityTrigger) Descriptor() protoreflect.EnumDescriptor {
-	return file_cnspec_policy_proto_enumTypes[9].Descriptor()
+	return file_cnspec_policy_proto_enumTypes[10].Descriptor()
 }
 
 func (AssetActivityTrigger) Type() protoreflect.EnumType {
-	return &file_cnspec_policy_proto_enumTypes[9]
+	return &file_cnspec_policy_proto_enumTypes[10]
 }
 
 func (x AssetActivityTrigger) Number() protoreflect.EnumNumber {
@@ -647,7 +717,7 @@ func (x AssetActivityTrigger) Number() protoreflect.EnumNumber {
 
 // Deprecated: Use AssetActivityTrigger.Descriptor instead.
 func (AssetActivityTrigger) EnumDescriptor() ([]byte, []int) {
-	return file_cnspec_policy_proto_rawDescGZIP(), []int{9}
+	return file_cnspec_policy_proto_rawDescGZIP(), []int{10}
 }
 
 type UploadURLKind int32
@@ -657,6 +727,11 @@ const (
 	UploadURLKind_UPLOAD_URL_KIND_SCAN_DATABASE_V0     UploadURLKind = 1
 	UploadURLKind_UPLOAD_URL_KIND_SERVERLESS_LOGS_V0   UploadURLKind = 2
 	UploadURLKind_UPLOAD_URL_KIND_THIRD_PARTY_FINDINGS UploadURLKind = 3
+	// A code-intelligence snapshot uploaded by a code scanner: a versioned
+	// artifact describing a repository (profile, health, architecture,
+	// contributors, timelines, per-finding flow evidence). The platform ingests
+	// it as a non-mql assessment source rather than as findings.
+	UploadURLKind_UPLOAD_URL_KIND_CODE_INTELLIGENCE_V0 UploadURLKind = 4
 )
 
 // Enum value maps for UploadURLKind.
@@ -666,12 +741,14 @@ var (
 		1: "UPLOAD_URL_KIND_SCAN_DATABASE_V0",
 		2: "UPLOAD_URL_KIND_SERVERLESS_LOGS_V0",
 		3: "UPLOAD_URL_KIND_THIRD_PARTY_FINDINGS",
+		4: "UPLOAD_URL_KIND_CODE_INTELLIGENCE_V0",
 	}
 	UploadURLKind_value = map[string]int32{
 		"UPLOAD_URL_KIND_UNSPECIFIED":          0,
 		"UPLOAD_URL_KIND_SCAN_DATABASE_V0":     1,
 		"UPLOAD_URL_KIND_SERVERLESS_LOGS_V0":   2,
 		"UPLOAD_URL_KIND_THIRD_PARTY_FINDINGS": 3,
+		"UPLOAD_URL_KIND_CODE_INTELLIGENCE_V0": 4,
 	}
 )
 
@@ -686,11 +763,11 @@ func (x UploadURLKind) String() string {
 }
 
 func (UploadURLKind) Descriptor() protoreflect.EnumDescriptor {
-	return file_cnspec_policy_proto_enumTypes[10].Descriptor()
+	return file_cnspec_policy_proto_enumTypes[11].Descriptor()
 }
 
 func (UploadURLKind) Type() protoreflect.EnumType {
-	return &file_cnspec_policy_proto_enumTypes[10]
+	return &file_cnspec_policy_proto_enumTypes[11]
 }
 
 func (x UploadURLKind) Number() protoreflect.EnumNumber {
@@ -699,7 +776,82 @@ func (x UploadURLKind) Number() protoreflect.EnumNumber {
 
 // Deprecated: Use UploadURLKind.Descriptor instead.
 func (UploadURLKind) EnumDescriptor() ([]byte, []int) {
-	return file_cnspec_policy_proto_rawDescGZIP(), []int{10}
+	return file_cnspec_policy_proto_rawDescGZIP(), []int{11}
+}
+
+// VulnResultState is where an upload's vulnerability result stands.
+type VulnResultState int32
+
+const (
+	VulnResultState_VULN_RESULT_STATE_UNSPECIFIED VulnResultState = 0
+	// The upload is not scored yet. Ask again later; estimated_wait may say
+	// how long that will take.
+	VulnResultState_VULN_RESULT_STATE_PENDING VulnResultState = 1
+	// report holds the result.
+	VulnResultState_VULN_RESULT_STATE_READY VulnResultState = 2
+	// The upload was scored, but its vulnerabilities were not assessed, for
+	// example because vulnerability scanning is off for the space. Not zero
+	// findings; message says why.
+	VulnResultState_VULN_RESULT_STATE_NOT_ASSESSED VulnResultState = 3
+	// The result could not be computed; message says why.
+	VulnResultState_VULN_RESULT_STATE_FAILED VulnResultState = 4
+	// The asset's platform can never have a vulnerability report, so there is
+	// nothing to wait for. Answered on the first call, before the upload is
+	// processed. Not zero findings.
+	VulnResultState_VULN_RESULT_STATE_UNSUPPORTED VulnResultState = 5
+	// A newer upload of the same asset took this upload's place, so this
+	// upload has no result of its own and never will. Ask with an empty
+	// upload_session_id for the asset's latest result. Not zero findings.
+	VulnResultState_VULN_RESULT_STATE_SUPERSEDED VulnResultState = 6
+)
+
+// Enum value maps for VulnResultState.
+var (
+	VulnResultState_name = map[int32]string{
+		0: "VULN_RESULT_STATE_UNSPECIFIED",
+		1: "VULN_RESULT_STATE_PENDING",
+		2: "VULN_RESULT_STATE_READY",
+		3: "VULN_RESULT_STATE_NOT_ASSESSED",
+		4: "VULN_RESULT_STATE_FAILED",
+		5: "VULN_RESULT_STATE_UNSUPPORTED",
+		6: "VULN_RESULT_STATE_SUPERSEDED",
+	}
+	VulnResultState_value = map[string]int32{
+		"VULN_RESULT_STATE_UNSPECIFIED":  0,
+		"VULN_RESULT_STATE_PENDING":      1,
+		"VULN_RESULT_STATE_READY":        2,
+		"VULN_RESULT_STATE_NOT_ASSESSED": 3,
+		"VULN_RESULT_STATE_FAILED":       4,
+		"VULN_RESULT_STATE_UNSUPPORTED":  5,
+		"VULN_RESULT_STATE_SUPERSEDED":   6,
+	}
+)
+
+func (x VulnResultState) Enum() *VulnResultState {
+	p := new(VulnResultState)
+	*p = x
+	return p
+}
+
+func (x VulnResultState) String() string {
+	return protoimpl.X.EnumStringOf(x.Descriptor(), protoreflect.EnumNumber(x))
+}
+
+func (VulnResultState) Descriptor() protoreflect.EnumDescriptor {
+	return file_cnspec_policy_proto_enumTypes[12].Descriptor()
+}
+
+func (VulnResultState) Type() protoreflect.EnumType {
+	return &file_cnspec_policy_proto_enumTypes[12]
+}
+
+func (x VulnResultState) Number() protoreflect.EnumNumber {
+	return protoreflect.EnumNumber(x)
+}
+
+// Deprecated: Use VulnResultState.Descriptor instead.
+func (VulnResultState) EnumDescriptor() ([]byte, []int) {
+	return file_cnspec_policy_proto_rawDescGZIP(), []int{12}
 }
 
 // DownloadKind addresses the artifact GetDownloadURL serves. Kind-addressed
@@ -739,11 +891,11 @@ func (x DownloadKind) String() string {
 }
 
 func (DownloadKind) Descriptor() protoreflect.EnumDescriptor {
-	return file_cnspec_policy_proto_enumTypes[11].Descriptor()
+	return file_cnspec_policy_proto_enumTypes[13].Descriptor()
 }
 
 func (DownloadKind) Type() protoreflect.EnumType {
-	return &file_cnspec_policy_proto_enumTypes[11]
+	return &file_cnspec_policy_proto_enumTypes[13]
 }
 
 func (x DownloadKind) Number() protoreflect.EnumNumber {
@@ -752,7 +904,7 @@ func (x DownloadKind) Number() protoreflect.EnumNumber {
 
 // Deprecated: Use DownloadKind.Descriptor instead.
 func (DownloadKind) EnumDescriptor() ([]byte, []int) {
-	return file_cnspec_policy_proto_rawDescGZIP(), []int{11}
+	return file_cnspec_policy_proto_rawDescGZIP(), []int{13}
 }
 
 type ScoreRating int32
@@ -827,11 +979,11 @@ func (x ScoreRating) String() string {
 }
 
 func (ScoreRating) Descriptor() protoreflect.EnumDescriptor {
-	return file_cnspec_policy_proto_enumTypes[12].Descriptor()
+	return file_cnspec_policy_proto_enumTypes[14].Descriptor()
 }
 
 func (ScoreRating) Type() protoreflect.EnumType {
-	return &file_cnspec_policy_proto_enumTypes[12]
+	return &file_cnspec_policy_proto_enumTypes[14]
 }
 
 func (x ScoreRating) Number() protoreflect.EnumNumber {
@@ -840,7 +992,7 @@ func (x ScoreRating) Number() protoreflect.EnumNumber {
 
 // Deprecated: Use ScoreRating.Descriptor instead.
 func (ScoreRating) EnumDescriptor() ([]byte, []int) {
-	return file_cnspec_policy_proto_rawDescGZIP(), []int{12}
+	return file_cnspec_policy_proto_rawDescGZIP(), []int{14}
 }
 
 type Comparison int32
@@ -873,11 +1025,11 @@ func (x Comparison) String() string {
 }
 
 func (Comparison) Descriptor() protoreflect.EnumDescriptor {
-	return file_cnspec_policy_proto_enumTypes[13].Descriptor()
+	return file_cnspec_policy_proto_enumTypes[15].Descriptor()
 }
 
 func (Comparison) Type() protoreflect.EnumType {
-	return &file_cnspec_policy_proto_enumTypes[13]
+	return &file_cnspec_policy_proto_enumTypes[15]
 }
 
 func (x Comparison) Number() protoreflect.EnumNumber {
@@ -886,7 +1038,7 @@ func (x Comparison) Number() protoreflect.EnumNumber {
 
 // Deprecated: Use Comparison.Descriptor instead.
 func (Comparison) EnumDescriptor() ([]byte, []int) {
-	return file_cnspec_policy_proto_rawDescGZIP(), []int{13}
+	return file_cnspec_policy_proto_rawDescGZIP(), []int{15}
 }
 
 type DateFilterField int32
@@ -922,11 +1074,11 @@ func (x DateFilterField) String() string {
 }
 
 func (DateFilterField) Descriptor() protoreflect.EnumDescriptor {
-	return file_cnspec_policy_proto_enumTypes[14].Descriptor()
+	return file_cnspec_policy_proto_enumTypes[16].Descriptor()
 }
 
 func (DateFilterField) Type() protoreflect.EnumType {
-	return &file_cnspec_policy_proto_enumTypes[14]
+	return &file_cnspec_policy_proto_enumTypes[16]
 }
 
 func (x DateFilterField) Number() protoreflect.EnumNumber {
@@ -935,7 +1087,7 @@ func (x DateFilterField) Number() protoreflect.EnumNumber {
 
 // Deprecated: Use DateFilterField.Descriptor instead.
 func (DateFilterField) EnumDescriptor() ([]byte, []int) {
-	return file_cnspec_policy_proto_rawDescGZIP(), []int{14}
+	return file_cnspec_policy_proto_rawDescGZIP(), []int{16}
 }
 
 // protolint:disable ENUM_FIELD_NAMES_PREFIX
@@ -976,11 +1128,11 @@ func (x Migration_Action) String() string {
 }
 
 func (Migration_Action) Descriptor() protoreflect.EnumDescriptor {
-	return file_cnspec_policy_proto_enumTypes[15].Descriptor()
+	return file_cnspec_policy_proto_enumTypes[17].Descriptor()
 }
 
 func (Migration_Action) Type() protoreflect.EnumType {
-	return &file_cnspec_policy_proto_enumTypes[15]
+	return &file_cnspec_policy_proto_enumTypes[17]
 }
 
 func (x Migration_Action) Number() protoreflect.EnumNumber {
@@ -989,7 +1141,7 @@ func (x Migration_Action) Number() protoreflect.EnumNumber {
 
 // Deprecated: Use Migration_Action.Descriptor instead.
 func (Migration_Action) EnumDescriptor() ([]byte, []int) {
-	return file_cnspec_policy_proto_rawDescGZIP(), []int{29, 0}
+	return file_cnspec_policy_proto_rawDescGZIP(), []int{33, 0}
 }
 
 // Reason records why a migration exists, so that clients and servers can
@@ -1062,11 +1214,11 @@ func (x Migration_Reason) String() string {
 }
 
 func (Migration_Reason) Descriptor() protoreflect.EnumDescriptor {
-	return file_cnspec_policy_proto_enumTypes[16].Descriptor()
+	return file_cnspec_policy_proto_enumTypes[18].Descriptor()
 }
 
 func (Migration_Reason) Type() protoreflect.EnumType {
-	return &file_cnspec_policy_proto_enumTypes[16]
+	return &file_cnspec_policy_proto_enumTypes[18]
 }
 
 func (x Migration_Reason) Number() protoreflect.EnumNumber {
@@ -1075,7 +1227,7 @@ func (x Migration_Reason) Number() protoreflect.EnumNumber {
 
 // Deprecated: Use Migration_Reason.Descriptor instead.
 func (Migration_Reason) EnumDescriptor() ([]byte, []int) {
-	return file_cnspec_policy_proto_rawDescGZIP(), []int{29, 1}
+	return file_cnspec_policy_proto_rawDescGZIP(), []int{33, 1}
 }
 
 type ReportingJob_Type int32
@@ -1129,11 +1281,11 @@ func (x ReportingJob_Type) String() string {
 }
 
 func (ReportingJob_Type) Descriptor() protoreflect.EnumDescriptor {
-	return file_cnspec_policy_proto_enumTypes[17].Descriptor()
+	return file_cnspec_policy_proto_enumTypes[19].Descriptor()
 }
 
 func (ReportingJob_Type) Type() protoreflect.EnumType {
-	return &file_cnspec_policy_proto_enumTypes[17]
+	return &file_cnspec_policy_proto_enumTypes[19]
 }
 
 func (x ReportingJob_Type) Number() protoreflect.EnumNumber {
@@ -1142,7 +1294,7 @@ func (x ReportingJob_Type) Number() protoreflect.EnumNumber {
 
 // Deprecated: Use ReportingJob_Type.Descriptor instead.
 func (ReportingJob_Type) EnumDescriptor() ([]byte, []int) {
-	return file_cnspec_policy_proto_rawDescGZIP(), []int{57, 0}
+	return file_cnspec_policy_proto_rawDescGZIP(), []int{61, 0}
 }
 
 type PolicyDelta_PolicyAssignmentActionType int32
@@ -1175,11 +1327,11 @@ func (x PolicyDelta_PolicyAssignmentActionType) String() string {
 }
 
 func (PolicyDelta_PolicyAssignmentActionType) Descriptor() protoreflect.EnumDescriptor {
-	return file_cnspec_policy_proto_enumTypes[18].Descriptor()
+	return file_cnspec_policy_proto_enumTypes[20].Descriptor()
 }
 
 func (PolicyDelta_PolicyAssignmentActionType) Type() protoreflect.EnumType {
-	return &file_cnspec_policy_proto_enumTypes[18]
+	return &file_cnspec_policy_proto_enumTypes[20]
 }
 
 func (x PolicyDelta_PolicyAssignmentActionType) Number() protoreflect.EnumNumber {
@@ -1188,7 +1340,57 @@ func (x PolicyDelta_PolicyAssignmentActionType) Number() protoreflect.EnumNumber
 
 // Deprecated: Use PolicyDelta_PolicyAssignmentActionType.Descriptor instead.
 func (PolicyDelta_PolicyAssignmentActionType) EnumDescriptor() ([]byte, []int) {
-	return file_cnspec_policy_proto_rawDescGZIP(), []int{83, 0}
+	return file_cnspec_policy_proto_rawDescGZIP(), []int{90, 0}
+}
+
+type ClaimAssetVerdict_Action int32
+
+const (
+	// Default and fail-open: scan the asset as usual.
+	ClaimAssetVerdict_SCAN ClaimAssetVerdict_Action = 0
+	// The server has materialized the asset from claim records. The client
+	// never connects it, so anything it would have discovered is not
+	// discovered: servers must only claim leaf assets.
+	ClaimAssetVerdict_CLAIMED ClaimAssetVerdict_Action = 1
+)
+
+// Enum value maps for ClaimAssetVerdict_Action.
+var (
+	ClaimAssetVerdict_Action_name = map[int32]string{
+		0: "SCAN",
+		1: "CLAIMED",
+	}
+	ClaimAssetVerdict_Action_value = map[string]int32{
+		"SCAN":    0,
+		"CLAIMED": 1,
+	}
+)
+
+func (x ClaimAssetVerdict_Action) Enum() *ClaimAssetVerdict_Action {
+	p := new(ClaimAssetVerdict_Action)
+	*p = x
+	return p
+}
+
+func (x ClaimAssetVerdict_Action) String() string {
+	return protoimpl.X.EnumStringOf(x.Descriptor(), protoreflect.EnumNumber(x))
+}
+
+func (ClaimAssetVerdict_Action) Descriptor() protoreflect.EnumDescriptor {
+	return file_cnspec_policy_proto_enumTypes[21].Descriptor()
+}
+
+func (ClaimAssetVerdict_Action) Type() protoreflect.EnumType {
+	return &file_cnspec_policy_proto_enumTypes[21]
+}
+
+func (x ClaimAssetVerdict_Action) Number() protoreflect.EnumNumber {
+	return protoreflect.EnumNumber(x)
+}
+
+// Deprecated: Use ClaimAssetVerdict_Action.Descriptor instead.
+func (ClaimAssetVerdict_Action) EnumDescriptor() ([]byte, []int) {
+	return file_cnspec_policy_proto_rawDescGZIP(), []int{122, 0}
 }
 
 type Source_Vendor int32
@@ -1230,11 +1432,11 @@ func (x Source_Vendor) String() string {
 }
 
 func (Source_Vendor) Descriptor() protoreflect.EnumDescriptor {
-	return file_cnspec_policy_proto_enumTypes[19].Descriptor()
+	return file_cnspec_policy_proto_enumTypes[22].Descriptor()
 }
 
 func (Source_Vendor) Type() protoreflect.EnumType {
-	return &file_cnspec_policy_proto_enumTypes[19]
+	return &file_cnspec_policy_proto_enumTypes[22]
 }
 
 func (x Source_Vendor) Number() protoreflect.EnumNumber {
@@ -1243,7 +1445,7 @@ func (x Source_Vendor) Number() protoreflect.EnumNumber {
 
 // Deprecated: Use Source_Vendor.Descriptor instead.
 func (Source_Vendor) EnumDescriptor() ([]byte, []int) {
-	return file_cnspec_policy_proto_rawDescGZIP(), []int{119, 0}
+	return file_cnspec_policy_proto_rawDescGZIP(), []int{133, 0}
 }
 
 type ImpactValue struct {
@@ -1690,7 +1892,11 @@ type Remediation struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// items is a list of TypedDoc items that include the description of the
 	// remediation for different platforms.
-	Items         []*TypedDoc `protobuf:"bytes,1,rep,name=items,proto3" json:"items,omitempty"`
+	Items []*TypedDoc `protobuf:"bytes,1,rep,name=items,proto3" json:"items,omitempty"`
+	// secrets are values the remediation needs that must not be properties,
+	// because properties are visible in bundles, overrides and results. The
+	// bundle holds only their declaration, never a value.
+	Secrets       []*RemediationSecret `protobuf:"bytes,2,rep,name=secrets,proto3" json:"secrets,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -1732,6 +1938,85 @@ func (x *Remediation) GetItems() []*TypedDoc {
 	return nil
 }
 
+func (x *Remediation) GetSecrets() []*RemediationSecret {
+	if x != nil {
+		return x.Secrets
+	}
+	return nil
+}
+
+// RemediationSecret declares a secret value that a remediation needs.
+type RemediationSecret struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// name identifies the secret within the remediation.
+	Name string `protobuf:"bytes,1,opt,name=name,proto3" json:"name,omitempty"`
+	// format says what the remediation receives, e.g. "grub-pbkdf2" for a
+	// derived hash or "opaque" for the secret itself.
+	Format        string `protobuf:"bytes,2,opt,name=format,proto3" json:"format,omitempty"`
+	Question      string `protobuf:"bytes,3,opt,name=question,proto3" json:"question,omitempty"`
+	Help          string `protobuf:"bytes,4,opt,name=help,proto3" json:"help,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *RemediationSecret) Reset() {
+	*x = RemediationSecret{}
+	mi := &file_cnspec_policy_proto_msgTypes[8]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *RemediationSecret) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*RemediationSecret) ProtoMessage() {}
+
+func (x *RemediationSecret) ProtoReflect() protoreflect.Message {
+	mi := &file_cnspec_policy_proto_msgTypes[8]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use RemediationSecret.ProtoReflect.Descriptor instead.
+func (*RemediationSecret) Descriptor() ([]byte, []int) {
+	return file_cnspec_policy_proto_rawDescGZIP(), []int{8}
+}
+
+func (x *RemediationSecret) GetName() string {
+	if x != nil {
+		return x.Name
+	}
+	return ""
+}
+
+func (x *RemediationSecret) GetFormat() string {
+	if x != nil {
+		return x.Format
+	}
+	return ""
+}
+
+func (x *RemediationSecret) GetQuestion() string {
+	if x != nil {
+		return x.Question
+	}
+	return ""
+}
+
+func (x *RemediationSecret) GetHelp() string {
+	if x != nil {
+		return x.Help
+	}
+	return ""
+}
+
 // Documentation for Mquery
 type MqueryDocs struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
@@ -1741,7 +2026,7 @@ type MqueryDocs struct {
 	Audit string `protobuf:"bytes,2,opt,name=audit,proto3" json:"audit,omitempty"`
 	// Optional. References to external sources, typical URLs
 	Refs []*MqueryRef `protobuf:"bytes,4,rep,name=refs,proto3" json:"refs,omitempty"`
-	// Optional. Remediation instructions for the query
+	//  Optional. Remediation instructions for the query
 	Remediation   *Remediation `protobuf:"bytes,5,opt,name=remediation,proto3" json:"remediation,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -1749,7 +2034,7 @@ type MqueryDocs struct {
 
 func (x *MqueryDocs) Reset() {
 	*x = MqueryDocs{}
-	mi := &file_cnspec_policy_proto_msgTypes[8]
+	mi := &file_cnspec_policy_proto_msgTypes[9]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1761,7 +2046,7 @@ func (x *MqueryDocs) String() string {
 func (*MqueryDocs) ProtoMessage() {}
 
 func (x *MqueryDocs) ProtoReflect() protoreflect.Message {
-	mi := &file_cnspec_policy_proto_msgTypes[8]
+	mi := &file_cnspec_policy_proto_msgTypes[9]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1774,7 +2059,7 @@ func (x *MqueryDocs) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use MqueryDocs.ProtoReflect.Descriptor instead.
 func (*MqueryDocs) Descriptor() ([]byte, []int) {
-	return file_cnspec_policy_proto_rawDescGZIP(), []int{8}
+	return file_cnspec_policy_proto_rawDescGZIP(), []int{9}
 }
 
 func (x *MqueryDocs) GetDesc() string {
@@ -1823,7 +2108,7 @@ type Filters struct {
 
 func (x *Filters) Reset() {
 	*x = Filters{}
-	mi := &file_cnspec_policy_proto_msgTypes[9]
+	mi := &file_cnspec_policy_proto_msgTypes[10]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1835,7 +2120,7 @@ func (x *Filters) String() string {
 func (*Filters) ProtoMessage() {}
 
 func (x *Filters) ProtoReflect() protoreflect.Message {
-	mi := &file_cnspec_policy_proto_msgTypes[9]
+	mi := &file_cnspec_policy_proto_msgTypes[10]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1848,7 +2133,7 @@ func (x *Filters) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Filters.ProtoReflect.Descriptor instead.
 func (*Filters) Descriptor() ([]byte, []int) {
-	return file_cnspec_policy_proto_rawDescGZIP(), []int{9}
+	return file_cnspec_policy_proto_rawDescGZIP(), []int{10}
 }
 
 func (x *Filters) GetItems() map[string]*Mquery {
@@ -1877,16 +2162,25 @@ type Property struct {
 	Type    string `protobuf:"bytes,6,opt,name=type,proto3" json:"type,omitempty"`
 	Context string `protobuf:"bytes,7,opt,name=context,proto3" json:"context,omitempty"`
 	// protolint:disable REPEATED_FIELD_NAMES_PLURALIZED
-	For           []*ObjectRef `protobuf:"bytes,8,rep,name=for,proto3" json:"for,omitempty"`
-	Title         string       `protobuf:"bytes,20,opt,name=title,proto3" json:"title,omitempty"`
-	Desc          string       `protobuf:"bytes,35,opt,name=desc,proto3" json:"desc,omitempty"`
+	For   []*ObjectRef `protobuf:"bytes,8,rep,name=for,proto3" json:"for,omitempty"`
+	Title string       `protobuf:"bytes,20,opt,name=title,proto3" json:"title,omitempty"`
+	Desc  string       `protobuf:"bytes,35,opt,name=desc,proto3" json:"desc,omitempty"`
+	// prompt says that a person decides this property's value, and how to ask
+	// for it. It is descriptive: it does not change how the property compiles
+	// or what a scan runs.
+	Prompt *PropertyPrompt `protobuf:"bytes,36,opt,name=prompt,proto3" json:"prompt,omitempty"`
+	// Derived, not authored. The names of the providers whose resources or
+	// fields the MQL reads ("os", "aws"), set when the MQL is compiled. It
+	// leaves no provider out, also one that a client has built in today
+	// ("core"). Empty for MQL that was compiled before this field existed.
+	Providers     []string `protobuf:"bytes,37,rep,name=providers,proto3" json:"providers,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
 
 func (x *Property) Reset() {
 	*x = Property{}
-	mi := &file_cnspec_policy_proto_msgTypes[10]
+	mi := &file_cnspec_policy_proto_msgTypes[11]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1898,7 +2192,7 @@ func (x *Property) String() string {
 func (*Property) ProtoMessage() {}
 
 func (x *Property) ProtoReflect() protoreflect.Message {
-	mi := &file_cnspec_policy_proto_msgTypes[10]
+	mi := &file_cnspec_policy_proto_msgTypes[11]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1911,7 +2205,7 @@ func (x *Property) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Property.ProtoReflect.Descriptor instead.
 func (*Property) Descriptor() ([]byte, []int) {
-	return file_cnspec_policy_proto_rawDescGZIP(), []int{10}
+	return file_cnspec_policy_proto_rawDescGZIP(), []int{11}
 }
 
 func (x *Property) GetMql() string {
@@ -1984,6 +2278,307 @@ func (x *Property) GetDesc() string {
 	return ""
 }
 
+func (x *Property) GetPrompt() *PropertyPrompt {
+	if x != nil {
+		return x.Prompt
+	}
+	return nil
+}
+
+func (x *Property) GetProviders() []string {
+	if x != nil {
+		return x.Providers
+	}
+	return nil
+}
+
+// PropertyPrompt describes how to ask for a property's value. A tool that
+// applies or tunes a policy can show the question, validate the answer, and
+// write the answer as a property override. A person or an assistant answer
+// the same question.
+type PropertyPrompt struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// question is what to ask. Required when a prompt is set.
+	Question string `protobuf:"bytes,1,opt,name=question,proto3" json:"question,omitempty"`
+	// help says what the value changes, what goes wrong if it is wrong, and
+	// where a good value usually comes from.
+	Help string `protobuf:"bytes,2,opt,name=help,proto3" json:"help,omitempty"`
+	// kind is the kind of value. It must agree with the property's type: a list
+	// kind is an array of strings, every other kind a string.
+	Kind PropertyKind `protobuf:"varint,3,opt,name=kind,proto3,enum=cnspec.policy.v1.PropertyKind" json:"kind,omitempty"`
+	// required says the property has no safe default. Its MQL then returns the
+	// empty value of its type ("" or []), which means "not decided".
+	Required bool `protobuf:"varint,4,opt,name=required,proto3" json:"required,omitempty"`
+	// validation tightens the fixed rules of the kind. It can never loosen them.
+	Validation *PropertyValidation `protobuf:"bytes,5,opt,name=validation,proto3" json:"validation,omitempty"`
+	// suggestions are values to offer. Each must pass the validation.
+	Suggestions   []*PropertySuggestion `protobuf:"bytes,6,rep,name=suggestions,proto3" json:"suggestions,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *PropertyPrompt) Reset() {
+	*x = PropertyPrompt{}
+	mi := &file_cnspec_policy_proto_msgTypes[12]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *PropertyPrompt) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*PropertyPrompt) ProtoMessage() {}
+
+func (x *PropertyPrompt) ProtoReflect() protoreflect.Message {
+	mi := &file_cnspec_policy_proto_msgTypes[12]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use PropertyPrompt.ProtoReflect.Descriptor instead.
+func (*PropertyPrompt) Descriptor() ([]byte, []int) {
+	return file_cnspec_policy_proto_rawDescGZIP(), []int{12}
+}
+
+func (x *PropertyPrompt) GetQuestion() string {
+	if x != nil {
+		return x.Question
+	}
+	return ""
+}
+
+func (x *PropertyPrompt) GetHelp() string {
+	if x != nil {
+		return x.Help
+	}
+	return ""
+}
+
+func (x *PropertyPrompt) GetKind() PropertyKind {
+	if x != nil {
+		return x.Kind
+	}
+	return PropertyKind_PROPERTY_KIND_UNSPECIFIED
+}
+
+func (x *PropertyPrompt) GetRequired() bool {
+	if x != nil {
+		return x.Required
+	}
+	return false
+}
+
+func (x *PropertyPrompt) GetValidation() *PropertyValidation {
+	if x != nil {
+		return x.Validation
+	}
+	return nil
+}
+
+func (x *PropertyPrompt) GetSuggestions() []*PropertySuggestion {
+	if x != nil {
+		return x.Suggestions
+	}
+	return nil
+}
+
+// PropertyValidation holds the constraints a prompted property's value must
+// meet on top of the fixed rules of its kind. Lengths are in bytes.
+type PropertyValidation struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// pattern is an RE2 expression that a string must match, or that every line
+	// of a text must match. It is always anchored.
+	Pattern string `protobuf:"bytes,1,opt,name=pattern,proto3" json:"pattern,omitempty"`
+	// item_pattern is an RE2 expression that every item of a string list must
+	// match. It is always anchored.
+	ItemPattern string `protobuf:"bytes,2,opt,name=item_pattern,json=itemPattern,proto3" json:"item_pattern,omitempty"`
+	MinLength   uint32 `protobuf:"varint,3,opt,name=min_length,json=minLength,proto3" json:"min_length,omitempty"`
+	MaxLength   uint32 `protobuf:"varint,4,opt,name=max_length,json=maxLength,proto3" json:"max_length,omitempty"`
+	MinItems    uint32 `protobuf:"varint,5,opt,name=min_items,json=minItems,proto3" json:"min_items,omitempty"`
+	MaxItems    uint32 `protobuf:"varint,6,opt,name=max_items,json=maxItems,proto3" json:"max_items,omitempty"`
+	MaxLines    uint32 `protobuf:"varint,7,opt,name=max_lines,json=maxLines,proto3" json:"max_lines,omitempty"`
+	// values are the allowed values of an enum.
+	Values []string `protobuf:"bytes,8,rep,name=values,proto3" json:"values,omitempty"`
+	// forbid are substrings that a text must not contain.
+	Forbid []string `protobuf:"bytes,9,rep,name=forbid,proto3" json:"forbid,omitempty"`
+	// under are the allowed prefixes of a path.
+	Under         []string `protobuf:"bytes,10,rep,name=under,proto3" json:"under,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *PropertyValidation) Reset() {
+	*x = PropertyValidation{}
+	mi := &file_cnspec_policy_proto_msgTypes[13]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *PropertyValidation) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*PropertyValidation) ProtoMessage() {}
+
+func (x *PropertyValidation) ProtoReflect() protoreflect.Message {
+	mi := &file_cnspec_policy_proto_msgTypes[13]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use PropertyValidation.ProtoReflect.Descriptor instead.
+func (*PropertyValidation) Descriptor() ([]byte, []int) {
+	return file_cnspec_policy_proto_rawDescGZIP(), []int{13}
+}
+
+func (x *PropertyValidation) GetPattern() string {
+	if x != nil {
+		return x.Pattern
+	}
+	return ""
+}
+
+func (x *PropertyValidation) GetItemPattern() string {
+	if x != nil {
+		return x.ItemPattern
+	}
+	return ""
+}
+
+func (x *PropertyValidation) GetMinLength() uint32 {
+	if x != nil {
+		return x.MinLength
+	}
+	return 0
+}
+
+func (x *PropertyValidation) GetMaxLength() uint32 {
+	if x != nil {
+		return x.MaxLength
+	}
+	return 0
+}
+
+func (x *PropertyValidation) GetMinItems() uint32 {
+	if x != nil {
+		return x.MinItems
+	}
+	return 0
+}
+
+func (x *PropertyValidation) GetMaxItems() uint32 {
+	if x != nil {
+		return x.MaxItems
+	}
+	return 0
+}
+
+func (x *PropertyValidation) GetMaxLines() uint32 {
+	if x != nil {
+		return x.MaxLines
+	}
+	return 0
+}
+
+func (x *PropertyValidation) GetValues() []string {
+	if x != nil {
+		return x.Values
+	}
+	return nil
+}
+
+func (x *PropertyValidation) GetForbid() []string {
+	if x != nil {
+		return x.Forbid
+	}
+	return nil
+}
+
+func (x *PropertyValidation) GetUnder() []string {
+	if x != nil {
+		return x.Under
+	}
+	return nil
+}
+
+// PropertySuggestion is a value to offer for a prompted property.
+type PropertySuggestion struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// value holds the suggested value. A single-valued kind has one element.
+	// protolint:disable REPEATED_FIELD_NAMES_PLURALIZED
+	Value []string `protobuf:"bytes,1,rep,name=value,proto3" json:"value,omitempty"`
+	Label string   `protobuf:"bytes,2,opt,name=label,proto3" json:"label,omitempty"`
+	// recommended marks the suggestion to select first. At most one suggestion
+	// of a prompt is recommended, and it still needs to be confirmed.
+	Recommended   bool `protobuf:"varint,3,opt,name=recommended,proto3" json:"recommended,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *PropertySuggestion) Reset() {
+	*x = PropertySuggestion{}
+	mi := &file_cnspec_policy_proto_msgTypes[14]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *PropertySuggestion) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*PropertySuggestion) ProtoMessage() {}
+
+func (x *PropertySuggestion) ProtoReflect() protoreflect.Message {
+	mi := &file_cnspec_policy_proto_msgTypes[14]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use PropertySuggestion.ProtoReflect.Descriptor instead.
+func (*PropertySuggestion) Descriptor() ([]byte, []int) {
+	return file_cnspec_policy_proto_rawDescGZIP(), []int{14}
+}
+
+func (x *PropertySuggestion) GetValue() []string {
+	if x != nil {
+		return x.Value
+	}
+	return nil
+}
+
+func (x *PropertySuggestion) GetLabel() string {
+	if x != nil {
+		return x.Label
+	}
+	return ""
+}
+
+func (x *PropertySuggestion) GetRecommended() bool {
+	if x != nil {
+		return x.Recommended
+	}
+	return false
+}
+
 // Mquery represents the MQL and metadata that form a query
 type Mquery struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
@@ -2023,14 +2618,20 @@ type Mquery struct {
 	// the bundle already published. Without it the reporting job looks for
 	// checksums the execution job never produces and the check silently goes
 	// unscored.
-	Strict        *bool `protobuf:"varint,42,opt,name=strict,proto3,oneof" json:"strict,omitempty"`
+	Strict *bool `protobuf:"varint,42,opt,name=strict,proto3,oneof" json:"strict,omitempty"`
+	// Derived, not authored. The names of the providers whose resources or
+	// fields the MQL reads ("os", "aws"), set when the MQL is compiled. It
+	// leaves no provider out, also one that a client has built in today
+	// ("core"). Empty for a query with variants, which has no MQL of its own,
+	// and for MQL that was compiled before this field existed.
+	Providers     []string `protobuf:"bytes,43,rep,name=providers,proto3" json:"providers,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
 
 func (x *Mquery) Reset() {
 	*x = Mquery{}
-	mi := &file_cnspec_policy_proto_msgTypes[11]
+	mi := &file_cnspec_policy_proto_msgTypes[15]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2042,7 +2643,7 @@ func (x *Mquery) String() string {
 func (*Mquery) ProtoMessage() {}
 
 func (x *Mquery) ProtoReflect() protoreflect.Message {
-	mi := &file_cnspec_policy_proto_msgTypes[11]
+	mi := &file_cnspec_policy_proto_msgTypes[15]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2055,7 +2656,7 @@ func (x *Mquery) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Mquery.ProtoReflect.Descriptor instead.
 func (*Mquery) Descriptor() ([]byte, []int) {
-	return file_cnspec_policy_proto_rawDescGZIP(), []int{11}
+	return file_cnspec_policy_proto_rawDescGZIP(), []int{15}
 }
 
 func (x *Mquery) GetQuery() string {
@@ -2191,6 +2792,13 @@ func (x *Mquery) GetStrict() bool {
 	return false
 }
 
+func (x *Mquery) GetProviders() []string {
+	if x != nil {
+		return x.Providers
+	}
+	return nil
+}
+
 type QueryPackDocs struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	Desc          string                 `protobuf:"bytes,1,opt,name=desc,proto3" json:"desc,omitempty"`
@@ -2200,7 +2808,7 @@ type QueryPackDocs struct {
 
 func (x *QueryPackDocs) Reset() {
 	*x = QueryPackDocs{}
-	mi := &file_cnspec_policy_proto_msgTypes[12]
+	mi := &file_cnspec_policy_proto_msgTypes[16]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2212,7 +2820,7 @@ func (x *QueryPackDocs) String() string {
 func (*QueryPackDocs) ProtoMessage() {}
 
 func (x *QueryPackDocs) ProtoReflect() protoreflect.Message {
-	mi := &file_cnspec_policy_proto_msgTypes[12]
+	mi := &file_cnspec_policy_proto_msgTypes[16]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2225,7 +2833,7 @@ func (x *QueryPackDocs) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use QueryPackDocs.ProtoReflect.Descriptor instead.
 func (*QueryPackDocs) Descriptor() ([]byte, []int) {
-	return file_cnspec_policy_proto_rawDescGZIP(), []int{12}
+	return file_cnspec_policy_proto_rawDescGZIP(), []int{16}
 }
 
 func (x *QueryPackDocs) GetDesc() string {
@@ -2252,7 +2860,7 @@ type QueryGroup struct {
 
 func (x *QueryGroup) Reset() {
 	*x = QueryGroup{}
-	mi := &file_cnspec_policy_proto_msgTypes[13]
+	mi := &file_cnspec_policy_proto_msgTypes[17]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2264,7 +2872,7 @@ func (x *QueryGroup) String() string {
 func (*QueryGroup) ProtoMessage() {}
 
 func (x *QueryGroup) ProtoReflect() protoreflect.Message {
-	mi := &file_cnspec_policy_proto_msgTypes[13]
+	mi := &file_cnspec_policy_proto_msgTypes[17]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2277,7 +2885,7 @@ func (x *QueryGroup) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use QueryGroup.ProtoReflect.Descriptor instead.
 func (*QueryGroup) Descriptor() ([]byte, []int) {
-	return file_cnspec_policy_proto_rawDescGZIP(), []int{13}
+	return file_cnspec_policy_proto_rawDescGZIP(), []int{17}
 }
 
 func (x *QueryGroup) GetQueries() []*Mquery {
@@ -2359,7 +2967,7 @@ type QueryPack struct {
 
 func (x *QueryPack) Reset() {
 	*x = QueryPack{}
-	mi := &file_cnspec_policy_proto_msgTypes[14]
+	mi := &file_cnspec_policy_proto_msgTypes[18]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2371,7 +2979,7 @@ func (x *QueryPack) String() string {
 func (*QueryPack) ProtoMessage() {}
 
 func (x *QueryPack) ProtoReflect() protoreflect.Message {
-	mi := &file_cnspec_policy_proto_msgTypes[14]
+	mi := &file_cnspec_policy_proto_msgTypes[18]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2384,7 +2992,7 @@ func (x *QueryPack) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use QueryPack.ProtoReflect.Descriptor instead.
 func (*QueryPack) Descriptor() ([]byte, []int) {
-	return file_cnspec_policy_proto_rawDescGZIP(), []int{14}
+	return file_cnspec_policy_proto_rawDescGZIP(), []int{18}
 }
 
 func (x *QueryPack) GetUid() string {
@@ -2552,7 +3160,7 @@ type PropsReq struct {
 
 func (x *PropsReq) Reset() {
 	*x = PropsReq{}
-	mi := &file_cnspec_policy_proto_msgTypes[15]
+	mi := &file_cnspec_policy_proto_msgTypes[19]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2564,7 +3172,7 @@ func (x *PropsReq) String() string {
 func (*PropsReq) ProtoMessage() {}
 
 func (x *PropsReq) ProtoReflect() protoreflect.Message {
-	mi := &file_cnspec_policy_proto_msgTypes[15]
+	mi := &file_cnspec_policy_proto_msgTypes[19]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2577,7 +3185,7 @@ func (x *PropsReq) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use PropsReq.ProtoReflect.Descriptor instead.
 func (*PropsReq) Descriptor() ([]byte, []int) {
-	return file_cnspec_policy_proto_rawDescGZIP(), []int{15}
+	return file_cnspec_policy_proto_rawDescGZIP(), []int{19}
 }
 
 func (x *PropsReq) GetEntityMrn() string {
@@ -2636,7 +3244,7 @@ type PolicyGroup struct {
 
 func (x *PolicyGroup) Reset() {
 	*x = PolicyGroup{}
-	mi := &file_cnspec_policy_proto_msgTypes[16]
+	mi := &file_cnspec_policy_proto_msgTypes[20]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2648,7 +3256,7 @@ func (x *PolicyGroup) String() string {
 func (*PolicyGroup) ProtoMessage() {}
 
 func (x *PolicyGroup) ProtoReflect() protoreflect.Message {
-	mi := &file_cnspec_policy_proto_msgTypes[16]
+	mi := &file_cnspec_policy_proto_msgTypes[20]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2661,7 +3269,7 @@ func (x *PolicyGroup) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use PolicyGroup.ProtoReflect.Descriptor instead.
 func (*PolicyGroup) Descriptor() ([]byte, []int) {
-	return file_cnspec_policy_proto_rawDescGZIP(), []int{16}
+	return file_cnspec_policy_proto_rawDescGZIP(), []int{20}
 }
 
 func (x *PolicyGroup) GetPolicies() []*PolicyRef {
@@ -2793,7 +3401,7 @@ type Validity struct {
 
 func (x *Validity) Reset() {
 	*x = Validity{}
-	mi := &file_cnspec_policy_proto_msgTypes[17]
+	mi := &file_cnspec_policy_proto_msgTypes[21]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2805,7 +3413,7 @@ func (x *Validity) String() string {
 func (*Validity) ProtoMessage() {}
 
 func (x *Validity) ProtoReflect() protoreflect.Message {
-	mi := &file_cnspec_policy_proto_msgTypes[17]
+	mi := &file_cnspec_policy_proto_msgTypes[21]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2818,7 +3426,7 @@ func (x *Validity) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Validity.ProtoReflect.Descriptor instead.
 func (*Validity) Descriptor() ([]byte, []int) {
-	return file_cnspec_policy_proto_rawDescGZIP(), []int{17}
+	return file_cnspec_policy_proto_rawDescGZIP(), []int{21}
 }
 
 func (x *Validity) GetFrom() *HumanTime {
@@ -2855,7 +3463,7 @@ type PolicyRef struct {
 
 func (x *PolicyRef) Reset() {
 	*x = PolicyRef{}
-	mi := &file_cnspec_policy_proto_msgTypes[18]
+	mi := &file_cnspec_policy_proto_msgTypes[22]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2867,7 +3475,7 @@ func (x *PolicyRef) String() string {
 func (*PolicyRef) ProtoMessage() {}
 
 func (x *PolicyRef) ProtoReflect() protoreflect.Message {
-	mi := &file_cnspec_policy_proto_msgTypes[18]
+	mi := &file_cnspec_policy_proto_msgTypes[22]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2880,7 +3488,7 @@ func (x *PolicyRef) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use PolicyRef.ProtoReflect.Descriptor instead.
 func (*PolicyRef) Descriptor() ([]byte, []int) {
-	return file_cnspec_policy_proto_rawDescGZIP(), []int{18}
+	return file_cnspec_policy_proto_rawDescGZIP(), []int{22}
 }
 
 func (x *PolicyRef) GetMrn() string {
@@ -2980,7 +3588,7 @@ type Policy struct {
 
 func (x *Policy) Reset() {
 	*x = Policy{}
-	mi := &file_cnspec_policy_proto_msgTypes[19]
+	mi := &file_cnspec_policy_proto_msgTypes[23]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2992,7 +3600,7 @@ func (x *Policy) String() string {
 func (*Policy) ProtoMessage() {}
 
 func (x *Policy) ProtoReflect() protoreflect.Message {
-	mi := &file_cnspec_policy_proto_msgTypes[19]
+	mi := &file_cnspec_policy_proto_msgTypes[23]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3005,7 +3613,7 @@ func (x *Policy) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Policy.ProtoReflect.Descriptor instead.
 func (*Policy) Descriptor() ([]byte, []int) {
-	return file_cnspec_policy_proto_rawDescGZIP(), []int{19}
+	return file_cnspec_policy_proto_rawDescGZIP(), []int{23}
 }
 
 func (x *Policy) GetMrn() string {
@@ -3185,7 +3793,7 @@ type Policies struct {
 
 func (x *Policies) Reset() {
 	*x = Policies{}
-	mi := &file_cnspec_policy_proto_msgTypes[20]
+	mi := &file_cnspec_policy_proto_msgTypes[24]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3197,7 +3805,7 @@ func (x *Policies) String() string {
 func (*Policies) ProtoMessage() {}
 
 func (x *Policies) ProtoReflect() protoreflect.Message {
-	mi := &file_cnspec_policy_proto_msgTypes[20]
+	mi := &file_cnspec_policy_proto_msgTypes[24]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3210,7 +3818,7 @@ func (x *Policies) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Policies.ProtoReflect.Descriptor instead.
 func (*Policies) Descriptor() ([]byte, []int) {
-	return file_cnspec_policy_proto_rawDescGZIP(), []int{20}
+	return file_cnspec_policy_proto_rawDescGZIP(), []int{24}
 }
 
 func (x *Policies) GetItems() []*Policy {
@@ -3231,7 +3839,7 @@ type Requirement struct {
 
 func (x *Requirement) Reset() {
 	*x = Requirement{}
-	mi := &file_cnspec_policy_proto_msgTypes[21]
+	mi := &file_cnspec_policy_proto_msgTypes[25]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3243,7 +3851,7 @@ func (x *Requirement) String() string {
 func (*Requirement) ProtoMessage() {}
 
 func (x *Requirement) ProtoReflect() protoreflect.Message {
-	mi := &file_cnspec_policy_proto_msgTypes[21]
+	mi := &file_cnspec_policy_proto_msgTypes[25]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3256,7 +3864,7 @@ func (x *Requirement) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Requirement.ProtoReflect.Descriptor instead.
 func (*Requirement) Descriptor() ([]byte, []int) {
-	return file_cnspec_policy_proto_rawDescGZIP(), []int{21}
+	return file_cnspec_policy_proto_rawDescGZIP(), []int{25}
 }
 
 func (x *Requirement) GetId() string {
@@ -3291,7 +3899,7 @@ type QueryCounts struct {
 
 func (x *QueryCounts) Reset() {
 	*x = QueryCounts{}
-	mi := &file_cnspec_policy_proto_msgTypes[22]
+	mi := &file_cnspec_policy_proto_msgTypes[26]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3303,7 +3911,7 @@ func (x *QueryCounts) String() string {
 func (*QueryCounts) ProtoMessage() {}
 
 func (x *QueryCounts) ProtoReflect() protoreflect.Message {
-	mi := &file_cnspec_policy_proto_msgTypes[22]
+	mi := &file_cnspec_policy_proto_msgTypes[26]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3316,7 +3924,7 @@ func (x *QueryCounts) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use QueryCounts.ProtoReflect.Descriptor instead.
 func (*QueryCounts) Descriptor() ([]byte, []int) {
-	return file_cnspec_policy_proto_rawDescGZIP(), []int{22}
+	return file_cnspec_policy_proto_rawDescGZIP(), []int{26}
 }
 
 func (x *QueryCounts) GetScoringCount() int64 {
@@ -3360,7 +3968,7 @@ type Bundle struct {
 
 func (x *Bundle) Reset() {
 	*x = Bundle{}
-	mi := &file_cnspec_policy_proto_msgTypes[23]
+	mi := &file_cnspec_policy_proto_msgTypes[27]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3372,7 +3980,7 @@ func (x *Bundle) String() string {
 func (*Bundle) ProtoMessage() {}
 
 func (x *Bundle) ProtoReflect() protoreflect.Message {
-	mi := &file_cnspec_policy_proto_msgTypes[23]
+	mi := &file_cnspec_policy_proto_msgTypes[27]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3385,7 +3993,7 @@ func (x *Bundle) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Bundle.ProtoReflect.Descriptor instead.
 func (*Bundle) Descriptor() ([]byte, []int) {
-	return file_cnspec_policy_proto_rawDescGZIP(), []int{23}
+	return file_cnspec_policy_proto_rawDescGZIP(), []int{27}
 }
 
 func (x *Bundle) GetOwnerMrn() string {
@@ -3461,7 +4069,7 @@ type MigrationPolicyRef struct {
 
 func (x *MigrationPolicyRef) Reset() {
 	*x = MigrationPolicyRef{}
-	mi := &file_cnspec_policy_proto_msgTypes[24]
+	mi := &file_cnspec_policy_proto_msgTypes[28]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3473,7 +4081,7 @@ func (x *MigrationPolicyRef) String() string {
 func (*MigrationPolicyRef) ProtoMessage() {}
 
 func (x *MigrationPolicyRef) ProtoReflect() protoreflect.Message {
-	mi := &file_cnspec_policy_proto_msgTypes[24]
+	mi := &file_cnspec_policy_proto_msgTypes[28]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3486,7 +4094,7 @@ func (x *MigrationPolicyRef) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use MigrationPolicyRef.ProtoReflect.Descriptor instead.
 func (*MigrationPolicyRef) Descriptor() ([]byte, []int) {
-	return file_cnspec_policy_proto_rawDescGZIP(), []int{24}
+	return file_cnspec_policy_proto_rawDescGZIP(), []int{28}
 }
 
 func (x *MigrationPolicyRef) GetUid() string {
@@ -3528,7 +4136,7 @@ type MigrationGroup struct {
 
 func (x *MigrationGroup) Reset() {
 	*x = MigrationGroup{}
-	mi := &file_cnspec_policy_proto_msgTypes[25]
+	mi := &file_cnspec_policy_proto_msgTypes[29]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3540,7 +4148,7 @@ func (x *MigrationGroup) String() string {
 func (*MigrationGroup) ProtoMessage() {}
 
 func (x *MigrationGroup) ProtoReflect() protoreflect.Message {
-	mi := &file_cnspec_policy_proto_msgTypes[25]
+	mi := &file_cnspec_policy_proto_msgTypes[29]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3553,7 +4161,7 @@ func (x *MigrationGroup) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use MigrationGroup.ProtoReflect.Descriptor instead.
 func (*MigrationGroup) Descriptor() ([]byte, []int) {
-	return file_cnspec_policy_proto_rawDescGZIP(), []int{25}
+	return file_cnspec_policy_proto_rawDescGZIP(), []int{29}
 }
 
 func (x *MigrationGroup) GetTitle() string {
@@ -3615,7 +4223,7 @@ type MigrationConditions struct {
 
 func (x *MigrationConditions) Reset() {
 	*x = MigrationConditions{}
-	mi := &file_cnspec_policy_proto_msgTypes[26]
+	mi := &file_cnspec_policy_proto_msgTypes[30]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3627,7 +4235,7 @@ func (x *MigrationConditions) String() string {
 func (*MigrationConditions) ProtoMessage() {}
 
 func (x *MigrationConditions) ProtoReflect() protoreflect.Message {
-	mi := &file_cnspec_policy_proto_msgTypes[26]
+	mi := &file_cnspec_policy_proto_msgTypes[30]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3640,7 +4248,7 @@ func (x *MigrationConditions) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use MigrationConditions.ProtoReflect.Descriptor instead.
 func (*MigrationConditions) Descriptor() ([]byte, []int) {
-	return file_cnspec_policy_proto_rawDescGZIP(), []int{26}
+	return file_cnspec_policy_proto_rawDescGZIP(), []int{30}
 }
 
 func (x *MigrationConditions) GetSourcePolicy() *MigrationPolicyRef {
@@ -3672,7 +4280,7 @@ type MigrationMetadata struct {
 
 func (x *MigrationMetadata) Reset() {
 	*x = MigrationMetadata{}
-	mi := &file_cnspec_policy_proto_msgTypes[27]
+	mi := &file_cnspec_policy_proto_msgTypes[31]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3684,7 +4292,7 @@ func (x *MigrationMetadata) String() string {
 func (*MigrationMetadata) ProtoMessage() {}
 
 func (x *MigrationMetadata) ProtoReflect() protoreflect.Message {
-	mi := &file_cnspec_policy_proto_msgTypes[27]
+	mi := &file_cnspec_policy_proto_msgTypes[31]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3697,7 +4305,7 @@ func (x *MigrationMetadata) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use MigrationMetadata.ProtoReflect.Descriptor instead.
 func (*MigrationMetadata) Descriptor() ([]byte, []int) {
-	return file_cnspec_policy_proto_rawDescGZIP(), []int{27}
+	return file_cnspec_policy_proto_rawDescGZIP(), []int{31}
 }
 
 func (x *MigrationMetadata) GetId() string {
@@ -3738,7 +4346,7 @@ type MigrationStage struct {
 
 func (x *MigrationStage) Reset() {
 	*x = MigrationStage{}
-	mi := &file_cnspec_policy_proto_msgTypes[28]
+	mi := &file_cnspec_policy_proto_msgTypes[32]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3750,7 +4358,7 @@ func (x *MigrationStage) String() string {
 func (*MigrationStage) ProtoMessage() {}
 
 func (x *MigrationStage) ProtoReflect() protoreflect.Message {
-	mi := &file_cnspec_policy_proto_msgTypes[28]
+	mi := &file_cnspec_policy_proto_msgTypes[32]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3763,7 +4371,7 @@ func (x *MigrationStage) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use MigrationStage.ProtoReflect.Descriptor instead.
 func (*MigrationStage) Descriptor() ([]byte, []int) {
-	return file_cnspec_policy_proto_rawDescGZIP(), []int{28}
+	return file_cnspec_policy_proto_rawDescGZIP(), []int{32}
 }
 
 func (x *MigrationStage) GetTitle() string {
@@ -3809,7 +4417,7 @@ type Migration struct {
 
 func (x *Migration) Reset() {
 	*x = Migration{}
-	mi := &file_cnspec_policy_proto_msgTypes[29]
+	mi := &file_cnspec_policy_proto_msgTypes[33]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3821,7 +4429,7 @@ func (x *Migration) String() string {
 func (*Migration) ProtoMessage() {}
 
 func (x *Migration) ProtoReflect() protoreflect.Message {
-	mi := &file_cnspec_policy_proto_msgTypes[29]
+	mi := &file_cnspec_policy_proto_msgTypes[33]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3834,7 +4442,7 @@ func (x *Migration) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Migration.ProtoReflect.Descriptor instead.
 func (*Migration) Descriptor() ([]byte, []int) {
-	return file_cnspec_policy_proto_rawDescGZIP(), []int{29}
+	return file_cnspec_policy_proto_rawDescGZIP(), []int{33}
 }
 
 func (x *Migration) GetSource() *MigrationSource {
@@ -3891,7 +4499,7 @@ type MigrationSource struct {
 
 func (x *MigrationSource) Reset() {
 	*x = MigrationSource{}
-	mi := &file_cnspec_policy_proto_msgTypes[30]
+	mi := &file_cnspec_policy_proto_msgTypes[34]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3903,7 +4511,7 @@ func (x *MigrationSource) String() string {
 func (*MigrationSource) ProtoMessage() {}
 
 func (x *MigrationSource) ProtoReflect() protoreflect.Message {
-	mi := &file_cnspec_policy_proto_msgTypes[30]
+	mi := &file_cnspec_policy_proto_msgTypes[34]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3916,7 +4524,7 @@ func (x *MigrationSource) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use MigrationSource.ProtoReflect.Descriptor instead.
 func (*MigrationSource) Descriptor() ([]byte, []int) {
-	return file_cnspec_policy_proto_rawDescGZIP(), []int{30}
+	return file_cnspec_policy_proto_rawDescGZIP(), []int{34}
 }
 
 func (x *MigrationSource) GetUid() string {
@@ -3945,7 +4553,7 @@ type MigrationTarget struct {
 
 func (x *MigrationTarget) Reset() {
 	*x = MigrationTarget{}
-	mi := &file_cnspec_policy_proto_msgTypes[31]
+	mi := &file_cnspec_policy_proto_msgTypes[35]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3957,7 +4565,7 @@ func (x *MigrationTarget) String() string {
 func (*MigrationTarget) ProtoMessage() {}
 
 func (x *MigrationTarget) ProtoReflect() protoreflect.Message {
-	mi := &file_cnspec_policy_proto_msgTypes[31]
+	mi := &file_cnspec_policy_proto_msgTypes[35]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3970,7 +4578,7 @@ func (x *MigrationTarget) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use MigrationTarget.ProtoReflect.Descriptor instead.
 func (*MigrationTarget) Descriptor() ([]byte, []int) {
-	return file_cnspec_policy_proto_rawDescGZIP(), []int{31}
+	return file_cnspec_policy_proto_rawDescGZIP(), []int{35}
 }
 
 func (x *MigrationTarget) GetUid() string {
@@ -4003,7 +4611,7 @@ type SoftwareSelector struct {
 
 func (x *SoftwareSelector) Reset() {
 	*x = SoftwareSelector{}
-	mi := &file_cnspec_policy_proto_msgTypes[32]
+	mi := &file_cnspec_policy_proto_msgTypes[36]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4015,7 +4623,7 @@ func (x *SoftwareSelector) String() string {
 func (*SoftwareSelector) ProtoMessage() {}
 
 func (x *SoftwareSelector) ProtoReflect() protoreflect.Message {
-	mi := &file_cnspec_policy_proto_msgTypes[32]
+	mi := &file_cnspec_policy_proto_msgTypes[36]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4028,7 +4636,7 @@ func (x *SoftwareSelector) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SoftwareSelector.ProtoReflect.Descriptor instead.
 func (*SoftwareSelector) Descriptor() ([]byte, []int) {
-	return file_cnspec_policy_proto_rawDescGZIP(), []int{32}
+	return file_cnspec_policy_proto_rawDescGZIP(), []int{36}
 }
 
 func (x *SoftwareSelector) GetType() string {
@@ -4075,7 +4683,7 @@ type ResourceSelector struct {
 
 func (x *ResourceSelector) Reset() {
 	*x = ResourceSelector{}
-	mi := &file_cnspec_policy_proto_msgTypes[33]
+	mi := &file_cnspec_policy_proto_msgTypes[37]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4087,7 +4695,7 @@ func (x *ResourceSelector) String() string {
 func (*ResourceSelector) ProtoMessage() {}
 
 func (x *ResourceSelector) ProtoReflect() protoreflect.Message {
-	mi := &file_cnspec_policy_proto_msgTypes[33]
+	mi := &file_cnspec_policy_proto_msgTypes[37]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4100,7 +4708,7 @@ func (x *ResourceSelector) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ResourceSelector.ProtoReflect.Descriptor instead.
 func (*ResourceSelector) Descriptor() ([]byte, []int) {
-	return file_cnspec_policy_proto_rawDescGZIP(), []int{33}
+	return file_cnspec_policy_proto_rawDescGZIP(), []int{37}
 }
 
 func (x *ResourceSelector) GetName() string {
@@ -4120,7 +4728,7 @@ type RiskMagnitude struct {
 
 func (x *RiskMagnitude) Reset() {
 	*x = RiskMagnitude{}
-	mi := &file_cnspec_policy_proto_msgTypes[34]
+	mi := &file_cnspec_policy_proto_msgTypes[38]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4132,7 +4740,7 @@ func (x *RiskMagnitude) String() string {
 func (*RiskMagnitude) ProtoMessage() {}
 
 func (x *RiskMagnitude) ProtoReflect() protoreflect.Message {
-	mi := &file_cnspec_policy_proto_msgTypes[34]
+	mi := &file_cnspec_policy_proto_msgTypes[38]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4145,7 +4753,7 @@ func (x *RiskMagnitude) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RiskMagnitude.ProtoReflect.Descriptor instead.
 func (*RiskMagnitude) Descriptor() ([]byte, []int) {
-	return file_cnspec_policy_proto_rawDescGZIP(), []int{34}
+	return file_cnspec_policy_proto_rawDescGZIP(), []int{38}
 }
 
 func (x *RiskMagnitude) GetValue() float32 {
@@ -4170,81 +4778,88 @@ type RiskFactor struct {
 	Title    string                 `protobuf:"bytes,24,opt,name=title,proto3" json:"title,omitempty"`
 	Docs     *RiskFactorDocs        `protobuf:"bytes,25,opt,name=docs,proto3" json:"docs,omitempty"`
 	// filter for the assets this applies to
-	Filters                 *Filters            `protobuf:"bytes,20,opt,name=filters,proto3" json:"filters,omitempty"`
-	Checks                  []*Mquery           `protobuf:"bytes,2,rep,name=checks,proto3" json:"checks,omitempty"`
-	Queries                 []*Mquery           `protobuf:"bytes,79,rep,name=queries,proto3" json:"queries,omitempty"`
-	Scope                   ScopeType           `protobuf:"varint,70,opt,name=scope,proto3,enum=cnspec.policy.v1.ScopeType" json:"scope,omitempty"`
-	DeprecatedV11Magnitude  float32             `protobuf:"fixed32,71,opt,name=deprecated_v11_magnitude,json=deprecatedV11Magnitude,proto3" json:"deprecated_v11_magnitude,omitempty"`
-	DeprecatedV11IsAbsolute bool                `protobuf:"varint,72,opt,name=deprecated_v11_is_absolute,json=deprecatedV11IsAbsolute,proto3" json:"deprecated_v11_is_absolute,omitempty"`
-	Magnitude               *RiskMagnitude      `protobuf:"bytes,76,opt,name=magnitude,proto3" json:"magnitude,omitempty"`
-	Software                []*SoftwareSelector `protobuf:"bytes,73,rep,name=software,proto3" json:"software,omitempty"`
-	Resources               []*ResourceSelector `protobuf:"bytes,74,rep,name=resources,proto3" json:"resources,omitempty"`
+	Filters                 *Filters       `protobuf:"bytes,20,opt,name=filters,proto3" json:"filters,omitempty"`
+	Checks                  []*Mquery      `protobuf:"bytes,2,rep,name=checks,proto3" json:"checks,omitempty"`
+	Queries                 []*Mquery      `protobuf:"bytes,79,rep,name=queries,proto3" json:"queries,omitempty"`
+	Scope                   ScopeType      `protobuf:"varint,70,opt,name=scope,proto3,enum=cnspec.policy.v1.ScopeType" json:"scope,omitempty"`
+	DeprecatedV11Magnitude  float32        `protobuf:"fixed32,71,opt,name=deprecated_v11_magnitude,json=deprecatedV11Magnitude,proto3" json:"deprecated_v11_magnitude,omitempty"`
+	DeprecatedV11IsAbsolute bool           `protobuf:"varint,72,opt,name=deprecated_v11_is_absolute,json=deprecatedV11IsAbsolute,proto3" json:"deprecated_v11_is_absolute,omitempty"`
+	Magnitude               *RiskMagnitude `protobuf:"bytes,76,opt,name=magnitude,proto3" json:"magnitude,omitempty"`
+	// detection_window keeps the risk factor detected for this long after the
+	// last scan that detected it, as a duration such as "72h". It is for
+	// factors whose checks look at a moment in time, such as open network
+	// connections. Empty: the factor is as detected as the latest scan says.
+	// Only a factor with a magnitude of 0 or more may set it: a window on a
+	// mitigation would keep claiming a protection the asset has lost.
+	DetectionWindow string              `protobuf:"bytes,80,opt,name=detection_window,json=detectionWindow,proto3" json:"detection_window,omitempty"`
+	Software        []*SoftwareSelector `protobuf:"bytes,73,rep,name=software,proto3" json:"software,omitempty"`
+	Resources       []*ResourceSelector `protobuf:"bytes,74,rep,name=resources,proto3" json:"resources,omitempty"`
 	// Risk Factor indicators are freely configurable. Currently we support:
 	//
 	// 1. Contextual risks
 	//
-	//   - Internet-facing asset   [internet-facing]
-	//     Any assets that are facing the internet may be at risk of being breached
+	// - Internet-facing asset   [internet-facing]
+	//   Any assets that are facing the internet may be at risk of being breached
 	//
-	//   - Asset or service in use   [asset-in-use]
-	//     Assets or services that are currently being used. If vulnerabilities
-	//     are found on an asset in use, their priority is increased. However,
-	//     vulnerabilities on an asset not in use may be reduced in priority.
+	// - Asset or service in use   [asset-in-use]
+	//   Assets or services that are currently being used. If vulnerabilities
+	//   are found on an asset in use, their priority is increased. However,
+	//   vulnerabilities on an asset not in use may be reduced in priority.
 	//
-	//   - Exploitable vulnerabilities   [exploitable]
-	//     Exploitable vulnerabilities are detected on the asset. These are more
-	//     likely to lead to a breach.
+	// - Exploitable vulnerabilities   [exploitable]
+	//   Exploitable vulnerabilities are detected on the asset. These are more
+	//   likely to lead to a breach.
 	//
-	//   - Code Execution risks   [code-execution]
-	//     Vulnerabilities are detected which contain (remote) code executions.
-	//     These can cause serious damage to other resources on the asset.
+	// - Code Execution risks   [code-execution]
+	//   Vulnerabilities are detected which contain (remote) code executions.
+	//   These can cause serious damage to other resources on the asset.
 	//
-	//   - End of life   [eol]
-	//     The asset or some of its resources have reached their end of life and
-	//     no longer receive security updates. Vulnerability analysis is
-	//     unreliable and may not be actionable.
+	// - End of life   [eol]
+	//   The asset or some of its resources have reached their end of life and
+	//   no longer receive security updates. Vulnerability analysis is
+	//   unreliable and may not be actionable.
 	//
-	//   - Defensive countermeasures   [defensive]
-	//     Defensive countermeasures have been detected on the asset. These may
-	//     contain security modules, firewalls, or other mitigations.
+	// - Defensive countermeasures   [defensive]
+	//   Defensive countermeasures have been detected on the asset. These may
+	//   contain security modules, firewalls, or other mitigations.
 	//
 	// 2. Downstream exposure
 	//
-	//   - DB access   [db-access]
-	//     Databases are downstream exposures that may hold valuable customer data
+	// - DB access   [db-access]
+	//   Databases are downstream exposures that may hold valuable customer data
 	//
-	//   - User risks   [user-risk]
-	//     Users, often with elevated privileges, that are at risk
+	// - User risks   [user-risk]
+	//   Users, often with elevated privileges, that are at risk
 	//
-	//   - Sensitive data   [sensitive-data]
-	//     The asset contains sensitive data, which an attacker may access if
-	//     they manage to breach it.
+	// - Sensitive data   [sensitive-data]
+	//   The asset contains sensitive data, which an attacker may access if
+	//   they manage to breach it.
 	//
-	//   - Credential risks   [credentials]
-	//     Credentials are found on the asset that attackers may use to elevate
-	//     their privileges or breach other systems.
+	// - Credential risks   [credentials]
+	//   Credentials are found on the asset that attackers may use to elevate
+	//   their privileges or breach other systems.
 	//
-	//   - Containers or Kubernetes   [containers]
-	//     Containers or Kubernetes environments are found on the asset. Attackers
-	//     may expand their attacks to these virtual systems.
+	// - Containers or Kubernetes   [containers]
+	//   Containers or Kubernetes environments are found on the asset. Attackers
+	//   may expand their attacks to these virtual systems.
 	//
-	//   - Packages [package]
-	//     The asset contains software packages that are at risk or has other
-	//     related risks such as incompletely removed packages.
+	// - Packages [package]
+	//   The asset contains software packages that are at risk or has other
+	//   related risks such as incompletely removed packages.
 	//
-	//   - Ports [port]
-	//     The asset has processes listening on open or public ports.
+	// - Ports [port]
+	//   The asset has processes listening on open or public ports.
 	//
 	// 3. Misc
 	//
-	//   - Tagged assets   [tagged]
-	//     Tagged assets may be increased or decreased in priority, depending on
-	//     a users' needs. For example: Critical production infrastructure may
-	//     increase the risk of findings.
+	// - Tagged assets   [tagged]
+	//   Tagged assets may be increased or decreased in priority, depending on
+	//   a users' needs. For example: Critical production infrastructure may
+	//   increase the risk of findings.
 	//
-	//   - Other risks   [uncategorized]
-	//     This captures any other type of risk factor, that doesn't fit the above
-	//     risk categories.
+	// - Other risks   [uncategorized]
+	//   This captures any other type of risk factor, that doesn't fit the above
+	//   risk categories.
 	Indicator     string            `protobuf:"bytes,75,opt,name=indicator,proto3" json:"indicator,omitempty"`
 	Action        Action            `protobuf:"varint,77,opt,name=action,proto3,enum=cnspec.policy.v1.Action" json:"action,omitempty"`
 	Tags          map[string]string `protobuf:"bytes,78,rep,name=tags,proto3" json:"tags,omitempty" protobuf_key:"bytes,1,opt,name=key" protobuf_val:"bytes,2,opt,name=value"`
@@ -4254,7 +4869,7 @@ type RiskFactor struct {
 
 func (x *RiskFactor) Reset() {
 	*x = RiskFactor{}
-	mi := &file_cnspec_policy_proto_msgTypes[35]
+	mi := &file_cnspec_policy_proto_msgTypes[39]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4266,7 +4881,7 @@ func (x *RiskFactor) String() string {
 func (*RiskFactor) ProtoMessage() {}
 
 func (x *RiskFactor) ProtoReflect() protoreflect.Message {
-	mi := &file_cnspec_policy_proto_msgTypes[35]
+	mi := &file_cnspec_policy_proto_msgTypes[39]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4279,7 +4894,7 @@ func (x *RiskFactor) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RiskFactor.ProtoReflect.Descriptor instead.
 func (*RiskFactor) Descriptor() ([]byte, []int) {
-	return file_cnspec_policy_proto_rawDescGZIP(), []int{35}
+	return file_cnspec_policy_proto_rawDescGZIP(), []int{39}
 }
 
 func (x *RiskFactor) GetMrn() string {
@@ -4366,6 +4981,13 @@ func (x *RiskFactor) GetMagnitude() *RiskMagnitude {
 	return nil
 }
 
+func (x *RiskFactor) GetDetectionWindow() string {
+	if x != nil {
+		return x.DetectionWindow
+	}
+	return ""
+}
+
 func (x *RiskFactor) GetSoftware() []*SoftwareSelector {
 	if x != nil {
 		return x.Software
@@ -4411,7 +5033,7 @@ type RiskFactorDocs struct {
 
 func (x *RiskFactorDocs) Reset() {
 	*x = RiskFactorDocs{}
-	mi := &file_cnspec_policy_proto_msgTypes[36]
+	mi := &file_cnspec_policy_proto_msgTypes[40]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4423,7 +5045,7 @@ func (x *RiskFactorDocs) String() string {
 func (*RiskFactorDocs) ProtoMessage() {}
 
 func (x *RiskFactorDocs) ProtoReflect() protoreflect.Message {
-	mi := &file_cnspec_policy_proto_msgTypes[36]
+	mi := &file_cnspec_policy_proto_msgTypes[40]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4436,7 +5058,7 @@ func (x *RiskFactorDocs) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RiskFactorDocs.ProtoReflect.Descriptor instead.
 func (*RiskFactorDocs) Descriptor() ([]byte, []int) {
-	return file_cnspec_policy_proto_rawDescGZIP(), []int{36}
+	return file_cnspec_policy_proto_rawDescGZIP(), []int{40}
 }
 
 func (x *RiskFactorDocs) GetActive() string {
@@ -4463,7 +5085,7 @@ type PolicyGroupDocs struct {
 
 func (x *PolicyGroupDocs) Reset() {
 	*x = PolicyGroupDocs{}
-	mi := &file_cnspec_policy_proto_msgTypes[37]
+	mi := &file_cnspec_policy_proto_msgTypes[41]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4475,7 +5097,7 @@ func (x *PolicyGroupDocs) String() string {
 func (*PolicyGroupDocs) ProtoMessage() {}
 
 func (x *PolicyGroupDocs) ProtoReflect() protoreflect.Message {
-	mi := &file_cnspec_policy_proto_msgTypes[37]
+	mi := &file_cnspec_policy_proto_msgTypes[41]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4488,7 +5110,7 @@ func (x *PolicyGroupDocs) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use PolicyGroupDocs.ProtoReflect.Descriptor instead.
 func (*PolicyGroupDocs) Descriptor() ([]byte, []int) {
-	return file_cnspec_policy_proto_rawDescGZIP(), []int{37}
+	return file_cnspec_policy_proto_rawDescGZIP(), []int{41}
 }
 
 func (x *PolicyGroupDocs) GetDesc() string {
@@ -4514,7 +5136,7 @@ type PolicyDocs struct {
 
 func (x *PolicyDocs) Reset() {
 	*x = PolicyDocs{}
-	mi := &file_cnspec_policy_proto_msgTypes[38]
+	mi := &file_cnspec_policy_proto_msgTypes[42]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4526,7 +5148,7 @@ func (x *PolicyDocs) String() string {
 func (*PolicyDocs) ProtoMessage() {}
 
 func (x *PolicyDocs) ProtoReflect() protoreflect.Message {
-	mi := &file_cnspec_policy_proto_msgTypes[38]
+	mi := &file_cnspec_policy_proto_msgTypes[42]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4539,7 +5161,7 @@ func (x *PolicyDocs) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use PolicyDocs.ProtoReflect.Descriptor instead.
 func (*PolicyDocs) Descriptor() ([]byte, []int) {
-	return file_cnspec_policy_proto_rawDescGZIP(), []int{38}
+	return file_cnspec_policy_proto_rawDescGZIP(), []int{42}
 }
 
 func (x *PolicyDocs) GetDesc() string {
@@ -4586,7 +5208,7 @@ type Framework struct {
 
 func (x *Framework) Reset() {
 	*x = Framework{}
-	mi := &file_cnspec_policy_proto_msgTypes[39]
+	mi := &file_cnspec_policy_proto_msgTypes[43]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4598,7 +5220,7 @@ func (x *Framework) String() string {
 func (*Framework) ProtoMessage() {}
 
 func (x *Framework) ProtoReflect() protoreflect.Message {
-	mi := &file_cnspec_policy_proto_msgTypes[39]
+	mi := &file_cnspec_policy_proto_msgTypes[43]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4611,7 +5233,7 @@ func (x *Framework) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Framework.ProtoReflect.Descriptor instead.
 func (*Framework) Descriptor() ([]byte, []int) {
-	return file_cnspec_policy_proto_rawDescGZIP(), []int{39}
+	return file_cnspec_policy_proto_rawDescGZIP(), []int{43}
 }
 
 func (x *Framework) GetMrn() string {
@@ -4756,7 +5378,7 @@ type Frameworks struct {
 
 func (x *Frameworks) Reset() {
 	*x = Frameworks{}
-	mi := &file_cnspec_policy_proto_msgTypes[40]
+	mi := &file_cnspec_policy_proto_msgTypes[44]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4768,7 +5390,7 @@ func (x *Frameworks) String() string {
 func (*Frameworks) ProtoMessage() {}
 
 func (x *Frameworks) ProtoReflect() protoreflect.Message {
-	mi := &file_cnspec_policy_proto_msgTypes[40]
+	mi := &file_cnspec_policy_proto_msgTypes[44]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4781,7 +5403,7 @@ func (x *Frameworks) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Frameworks.ProtoReflect.Descriptor instead.
 func (*Frameworks) Descriptor() ([]byte, []int) {
-	return file_cnspec_policy_proto_rawDescGZIP(), []int{40}
+	return file_cnspec_policy_proto_rawDescGZIP(), []int{44}
 }
 
 func (x *Frameworks) GetItems() []*Framework {
@@ -4819,7 +5441,7 @@ type FrameworkGroup struct {
 
 func (x *FrameworkGroup) Reset() {
 	*x = FrameworkGroup{}
-	mi := &file_cnspec_policy_proto_msgTypes[41]
+	mi := &file_cnspec_policy_proto_msgTypes[45]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4831,7 +5453,7 @@ func (x *FrameworkGroup) String() string {
 func (*FrameworkGroup) ProtoMessage() {}
 
 func (x *FrameworkGroup) ProtoReflect() protoreflect.Message {
-	mi := &file_cnspec_policy_proto_msgTypes[41]
+	mi := &file_cnspec_policy_proto_msgTypes[45]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4844,7 +5466,7 @@ func (x *FrameworkGroup) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use FrameworkGroup.ProtoReflect.Descriptor instead.
 func (*FrameworkGroup) Descriptor() ([]byte, []int) {
-	return file_cnspec_policy_proto_rawDescGZIP(), []int{41}
+	return file_cnspec_policy_proto_rawDescGZIP(), []int{45}
 }
 
 func (x *FrameworkGroup) GetControls() []*Control {
@@ -4949,7 +5571,7 @@ type FrameworkRef struct {
 
 func (x *FrameworkRef) Reset() {
 	*x = FrameworkRef{}
-	mi := &file_cnspec_policy_proto_msgTypes[42]
+	mi := &file_cnspec_policy_proto_msgTypes[46]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4961,7 +5583,7 @@ func (x *FrameworkRef) String() string {
 func (*FrameworkRef) ProtoMessage() {}
 
 func (x *FrameworkRef) ProtoReflect() protoreflect.Message {
-	mi := &file_cnspec_policy_proto_msgTypes[42]
+	mi := &file_cnspec_policy_proto_msgTypes[46]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4974,7 +5596,7 @@ func (x *FrameworkRef) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use FrameworkRef.ProtoReflect.Descriptor instead.
 func (*FrameworkRef) Descriptor() ([]byte, []int) {
-	return file_cnspec_policy_proto_rawDescGZIP(), []int{42}
+	return file_cnspec_policy_proto_rawDescGZIP(), []int{46}
 }
 
 func (x *FrameworkRef) GetMrn() string {
@@ -5014,7 +5636,7 @@ type Evidence struct {
 
 func (x *Evidence) Reset() {
 	*x = Evidence{}
-	mi := &file_cnspec_policy_proto_msgTypes[43]
+	mi := &file_cnspec_policy_proto_msgTypes[47]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5026,7 +5648,7 @@ func (x *Evidence) String() string {
 func (*Evidence) ProtoMessage() {}
 
 func (x *Evidence) ProtoReflect() protoreflect.Message {
-	mi := &file_cnspec_policy_proto_msgTypes[43]
+	mi := &file_cnspec_policy_proto_msgTypes[47]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5039,7 +5661,7 @@ func (x *Evidence) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Evidence.ProtoReflect.Descriptor instead.
 func (*Evidence) Descriptor() ([]byte, []int) {
-	return file_cnspec_policy_proto_rawDescGZIP(), []int{43}
+	return file_cnspec_policy_proto_rawDescGZIP(), []int{47}
 }
 
 func (x *Evidence) GetTitle() string {
@@ -5111,7 +5733,7 @@ type Control struct {
 
 func (x *Control) Reset() {
 	*x = Control{}
-	mi := &file_cnspec_policy_proto_msgTypes[44]
+	mi := &file_cnspec_policy_proto_msgTypes[48]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5123,7 +5745,7 @@ func (x *Control) String() string {
 func (*Control) ProtoMessage() {}
 
 func (x *Control) ProtoReflect() protoreflect.Message {
-	mi := &file_cnspec_policy_proto_msgTypes[44]
+	mi := &file_cnspec_policy_proto_msgTypes[48]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5136,7 +5758,7 @@ func (x *Control) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Control.ProtoReflect.Descriptor instead.
 func (*Control) Descriptor() ([]byte, []int) {
-	return file_cnspec_policy_proto_rawDescGZIP(), []int{44}
+	return file_cnspec_policy_proto_rawDescGZIP(), []int{48}
 }
 
 func (x *Control) GetChecksum() string {
@@ -5219,7 +5841,7 @@ type FrameworkMap struct {
 
 func (x *FrameworkMap) Reset() {
 	*x = FrameworkMap{}
-	mi := &file_cnspec_policy_proto_msgTypes[45]
+	mi := &file_cnspec_policy_proto_msgTypes[49]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5231,7 +5853,7 @@ func (x *FrameworkMap) String() string {
 func (*FrameworkMap) ProtoMessage() {}
 
 func (x *FrameworkMap) ProtoReflect() protoreflect.Message {
-	mi := &file_cnspec_policy_proto_msgTypes[45]
+	mi := &file_cnspec_policy_proto_msgTypes[49]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5244,7 +5866,7 @@ func (x *FrameworkMap) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use FrameworkMap.ProtoReflect.Descriptor instead.
 func (*FrameworkMap) Descriptor() ([]byte, []int) {
-	return file_cnspec_policy_proto_rawDescGZIP(), []int{45}
+	return file_cnspec_policy_proto_rawDescGZIP(), []int{49}
 }
 
 func (x *FrameworkMap) GetMrn() string {
@@ -5324,7 +5946,7 @@ type ControlMap struct {
 
 func (x *ControlMap) Reset() {
 	*x = ControlMap{}
-	mi := &file_cnspec_policy_proto_msgTypes[46]
+	mi := &file_cnspec_policy_proto_msgTypes[50]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5336,7 +5958,7 @@ func (x *ControlMap) String() string {
 func (*ControlMap) ProtoMessage() {}
 
 func (x *ControlMap) ProtoReflect() protoreflect.Message {
-	mi := &file_cnspec_policy_proto_msgTypes[46]
+	mi := &file_cnspec_policy_proto_msgTypes[50]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5349,7 +5971,7 @@ func (x *ControlMap) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ControlMap.ProtoReflect.Descriptor instead.
 func (*ControlMap) Descriptor() ([]byte, []int) {
-	return file_cnspec_policy_proto_rawDescGZIP(), []int{46}
+	return file_cnspec_policy_proto_rawDescGZIP(), []int{50}
 }
 
 func (x *ControlMap) GetUid() string {
@@ -5404,7 +6026,7 @@ type ControlDocs struct {
 
 func (x *ControlDocs) Reset() {
 	*x = ControlDocs{}
-	mi := &file_cnspec_policy_proto_msgTypes[47]
+	mi := &file_cnspec_policy_proto_msgTypes[51]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5416,7 +6038,7 @@ func (x *ControlDocs) String() string {
 func (*ControlDocs) ProtoMessage() {}
 
 func (x *ControlDocs) ProtoReflect() protoreflect.Message {
-	mi := &file_cnspec_policy_proto_msgTypes[47]
+	mi := &file_cnspec_policy_proto_msgTypes[51]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5429,7 +6051,7 @@ func (x *ControlDocs) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ControlDocs.ProtoReflect.Descriptor instead.
 func (*ControlDocs) Descriptor() ([]byte, []int) {
-	return file_cnspec_policy_proto_rawDescGZIP(), []int{47}
+	return file_cnspec_policy_proto_rawDescGZIP(), []int{51}
 }
 
 func (x *ControlDocs) GetDesc() string {
@@ -5457,7 +6079,7 @@ type ControlRef struct {
 
 func (x *ControlRef) Reset() {
 	*x = ControlRef{}
-	mi := &file_cnspec_policy_proto_msgTypes[48]
+	mi := &file_cnspec_policy_proto_msgTypes[52]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5469,7 +6091,7 @@ func (x *ControlRef) String() string {
 func (*ControlRef) ProtoMessage() {}
 
 func (x *ControlRef) ProtoReflect() protoreflect.Message {
-	mi := &file_cnspec_policy_proto_msgTypes[48]
+	mi := &file_cnspec_policy_proto_msgTypes[52]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5482,7 +6104,7 @@ func (x *ControlRef) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ControlRef.ProtoReflect.Descriptor instead.
 func (*ControlRef) Descriptor() ([]byte, []int) {
-	return file_cnspec_policy_proto_rawDescGZIP(), []int{48}
+	return file_cnspec_policy_proto_rawDescGZIP(), []int{52}
 }
 
 func (x *ControlRef) GetMrn() string {
@@ -5519,7 +6141,7 @@ type Asset struct {
 
 func (x *Asset) Reset() {
 	*x = Asset{}
-	mi := &file_cnspec_policy_proto_msgTypes[49]
+	mi := &file_cnspec_policy_proto_msgTypes[53]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5531,7 +6153,7 @@ func (x *Asset) String() string {
 func (*Asset) ProtoMessage() {}
 
 func (x *Asset) ProtoReflect() protoreflect.Message {
-	mi := &file_cnspec_policy_proto_msgTypes[49]
+	mi := &file_cnspec_policy_proto_msgTypes[53]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5544,7 +6166,7 @@ func (x *Asset) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Asset.ProtoReflect.Descriptor instead.
 func (*Asset) Descriptor() ([]byte, []int) {
-	return file_cnspec_policy_proto_rawDescGZIP(), []int{49}
+	return file_cnspec_policy_proto_rawDescGZIP(), []int{53}
 }
 
 func (x *Asset) GetMrn() string {
@@ -5593,7 +6215,7 @@ type ResolvedPolicy struct {
 
 func (x *ResolvedPolicy) Reset() {
 	*x = ResolvedPolicy{}
-	mi := &file_cnspec_policy_proto_msgTypes[50]
+	mi := &file_cnspec_policy_proto_msgTypes[54]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5605,7 +6227,7 @@ func (x *ResolvedPolicy) String() string {
 func (*ResolvedPolicy) ProtoMessage() {}
 
 func (x *ResolvedPolicy) ProtoReflect() protoreflect.Message {
-	mi := &file_cnspec_policy_proto_msgTypes[50]
+	mi := &file_cnspec_policy_proto_msgTypes[54]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5618,7 +6240,7 @@ func (x *ResolvedPolicy) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ResolvedPolicy.ProtoReflect.Descriptor instead.
 func (*ResolvedPolicy) Descriptor() ([]byte, []int) {
-	return file_cnspec_policy_proto_rawDescGZIP(), []int{50}
+	return file_cnspec_policy_proto_rawDescGZIP(), []int{54}
 }
 
 func (x *ResolvedPolicy) GetExecutionJob() *ExecutionJob {
@@ -5685,7 +6307,7 @@ type ExecutionJob struct {
 
 func (x *ExecutionJob) Reset() {
 	*x = ExecutionJob{}
-	mi := &file_cnspec_policy_proto_msgTypes[51]
+	mi := &file_cnspec_policy_proto_msgTypes[55]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5697,7 +6319,7 @@ func (x *ExecutionJob) String() string {
 func (*ExecutionJob) ProtoMessage() {}
 
 func (x *ExecutionJob) ProtoReflect() protoreflect.Message {
-	mi := &file_cnspec_policy_proto_msgTypes[51]
+	mi := &file_cnspec_policy_proto_msgTypes[55]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5710,7 +6332,7 @@ func (x *ExecutionJob) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ExecutionJob.ProtoReflect.Descriptor instead.
 func (*ExecutionJob) Descriptor() ([]byte, []int) {
-	return file_cnspec_policy_proto_rawDescGZIP(), []int{51}
+	return file_cnspec_policy_proto_rawDescGZIP(), []int{55}
 }
 
 func (x *ExecutionJob) GetChecksum() string {
@@ -5736,15 +6358,28 @@ type ExecutionQuery struct {
 	// mapping from name => datapoint checksum, which is in the execution job
 	Properties map[string]string `protobuf:"bytes,3,rep,name=properties,proto3" json:"properties,omitempty" protobuf_key:"bytes,1,opt,name=key" protobuf_val:"bytes,2,opt,name=value"`
 	// list of checksums that we collect as data points
-	Datapoints    []string        `protobuf:"bytes,4,rep,name=datapoints,proto3" json:"datapoints,omitempty"`
-	Code          *llx.CodeBundle `protobuf:"bytes,5,opt,name=code,proto3" json:"code,omitempty"`
+	Datapoints []string        `protobuf:"bytes,4,rep,name=datapoints,proto3" json:"datapoints,omitempty"`
+	Code       *llx.CodeBundle `protobuf:"bytes,5,opt,name=code,proto3" json:"code,omitempty"`
+	// compile_error is set when the query failed to compile while the policy
+	// was resolved. code then holds a stand-in that collects nothing. Clients
+	// must not run it and instead report this error for all of its datapoints,
+	// so the query is scored as an error. Clients that predate this field run
+	// the stand-in, which leaves the query skipped.
+	CompileError string `protobuf:"bytes,6,opt,name=compile_error,json=compileError,proto3" json:"compile_error,omitempty"`
+	// Derived, not authored. The names of the providers whose resources or
+	// fields the code reads ("os", "aws"), set when the resolver compiles the
+	// query. It leaves no provider out, also one that a client has built in
+	// today ("core"). Empty for a query that reads no resource, for the stand-in
+	// of a query with a compile error, and for a resolved policy from a service
+	// that does not set it.
+	Providers     []string `protobuf:"bytes,7,rep,name=providers,proto3" json:"providers,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
 
 func (x *ExecutionQuery) Reset() {
 	*x = ExecutionQuery{}
-	mi := &file_cnspec_policy_proto_msgTypes[52]
+	mi := &file_cnspec_policy_proto_msgTypes[56]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5756,7 +6391,7 @@ func (x *ExecutionQuery) String() string {
 func (*ExecutionQuery) ProtoMessage() {}
 
 func (x *ExecutionQuery) ProtoReflect() protoreflect.Message {
-	mi := &file_cnspec_policy_proto_msgTypes[52]
+	mi := &file_cnspec_policy_proto_msgTypes[56]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5769,7 +6404,7 @@ func (x *ExecutionQuery) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ExecutionQuery.ProtoReflect.Descriptor instead.
 func (*ExecutionQuery) Descriptor() ([]byte, []int) {
-	return file_cnspec_policy_proto_rawDescGZIP(), []int{52}
+	return file_cnspec_policy_proto_rawDescGZIP(), []int{56}
 }
 
 func (x *ExecutionQuery) GetQuery() string {
@@ -5807,6 +6442,20 @@ func (x *ExecutionQuery) GetCode() *llx.CodeBundle {
 	return nil
 }
 
+func (x *ExecutionQuery) GetCompileError() string {
+	if x != nil {
+		return x.CompileError
+	}
+	return ""
+}
+
+func (x *ExecutionQuery) GetProviders() []string {
+	if x != nil {
+		return x.Providers
+	}
+	return nil
+}
+
 // The scoring job used by the collector, to know what happens with all
 // individual scores that the asset sends.
 // - Checksum helps deduplicate this job
@@ -5833,7 +6482,7 @@ type CollectorJob struct {
 
 func (x *CollectorJob) Reset() {
 	*x = CollectorJob{}
-	mi := &file_cnspec_policy_proto_msgTypes[53]
+	mi := &file_cnspec_policy_proto_msgTypes[57]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5845,7 +6494,7 @@ func (x *CollectorJob) String() string {
 func (*CollectorJob) ProtoMessage() {}
 
 func (x *CollectorJob) ProtoReflect() protoreflect.Message {
-	mi := &file_cnspec_policy_proto_msgTypes[53]
+	mi := &file_cnspec_policy_proto_msgTypes[57]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5858,7 +6507,7 @@ func (x *CollectorJob) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CollectorJob.ProtoReflect.Descriptor instead.
 func (*CollectorJob) Descriptor() ([]byte, []int) {
-	return file_cnspec_policy_proto_rawDescGZIP(), []int{53}
+	return file_cnspec_policy_proto_rawDescGZIP(), []int{57}
 }
 
 func (x *CollectorJob) GetChecksum() string {
@@ -5921,7 +6570,7 @@ type RiskDataInfo struct {
 
 func (x *RiskDataInfo) Reset() {
 	*x = RiskDataInfo{}
-	mi := &file_cnspec_policy_proto_msgTypes[54]
+	mi := &file_cnspec_policy_proto_msgTypes[58]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5933,7 +6582,7 @@ func (x *RiskDataInfo) String() string {
 func (*RiskDataInfo) ProtoMessage() {}
 
 func (x *RiskDataInfo) ProtoReflect() protoreflect.Message {
-	mi := &file_cnspec_policy_proto_msgTypes[54]
+	mi := &file_cnspec_policy_proto_msgTypes[58]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5946,7 +6595,7 @@ func (x *RiskDataInfo) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RiskDataInfo.ProtoReflect.Descriptor instead.
 func (*RiskDataInfo) Descriptor() ([]byte, []int) {
-	return file_cnspec_policy_proto_rawDescGZIP(), []int{54}
+	return file_cnspec_policy_proto_rawDescGZIP(), []int{58}
 }
 
 func (x *RiskDataInfo) GetDatapointChecksums() map[string]string {
@@ -5965,7 +6614,7 @@ type StringArray struct {
 
 func (x *StringArray) Reset() {
 	*x = StringArray{}
-	mi := &file_cnspec_policy_proto_msgTypes[55]
+	mi := &file_cnspec_policy_proto_msgTypes[59]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5977,7 +6626,7 @@ func (x *StringArray) String() string {
 func (*StringArray) ProtoMessage() {}
 
 func (x *StringArray) ProtoReflect() protoreflect.Message {
-	mi := &file_cnspec_policy_proto_msgTypes[55]
+	mi := &file_cnspec_policy_proto_msgTypes[59]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5990,7 +6639,7 @@ func (x *StringArray) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use StringArray.ProtoReflect.Descriptor instead.
 func (*StringArray) Descriptor() ([]byte, []int) {
-	return file_cnspec_policy_proto_rawDescGZIP(), []int{55}
+	return file_cnspec_policy_proto_rawDescGZIP(), []int{59}
 }
 
 func (x *StringArray) GetItems() []string {
@@ -6010,7 +6659,7 @@ type DataQueryInfo struct {
 
 func (x *DataQueryInfo) Reset() {
 	*x = DataQueryInfo{}
-	mi := &file_cnspec_policy_proto_msgTypes[56]
+	mi := &file_cnspec_policy_proto_msgTypes[60]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -6022,7 +6671,7 @@ func (x *DataQueryInfo) String() string {
 func (*DataQueryInfo) ProtoMessage() {}
 
 func (x *DataQueryInfo) ProtoReflect() protoreflect.Message {
-	mi := &file_cnspec_policy_proto_msgTypes[56]
+	mi := &file_cnspec_policy_proto_msgTypes[60]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -6035,7 +6684,7 @@ func (x *DataQueryInfo) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DataQueryInfo.ProtoReflect.Descriptor instead.
 func (*DataQueryInfo) Descriptor() ([]byte, []int) {
-	return file_cnspec_policy_proto_rawDescGZIP(), []int{56}
+	return file_cnspec_policy_proto_rawDescGZIP(), []int{60}
 }
 
 func (x *DataQueryInfo) GetType() string {
@@ -6078,7 +6727,7 @@ type ReportingJob struct {
 
 func (x *ReportingJob) Reset() {
 	*x = ReportingJob{}
-	mi := &file_cnspec_policy_proto_msgTypes[57]
+	mi := &file_cnspec_policy_proto_msgTypes[61]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -6090,7 +6739,7 @@ func (x *ReportingJob) String() string {
 func (*ReportingJob) ProtoMessage() {}
 
 func (x *ReportingJob) ProtoReflect() protoreflect.Message {
-	mi := &file_cnspec_policy_proto_msgTypes[57]
+	mi := &file_cnspec_policy_proto_msgTypes[61]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -6103,7 +6752,7 @@ func (x *ReportingJob) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ReportingJob.ProtoReflect.Descriptor instead.
 func (*ReportingJob) Descriptor() ([]byte, []int) {
-	return file_cnspec_policy_proto_rawDescGZIP(), []int{57}
+	return file_cnspec_policy_proto_rawDescGZIP(), []int{61}
 }
 
 func (x *ReportingJob) GetChecksum() string {
@@ -6192,7 +6841,7 @@ type Report struct {
 
 func (x *Report) Reset() {
 	*x = Report{}
-	mi := &file_cnspec_policy_proto_msgTypes[58]
+	mi := &file_cnspec_policy_proto_msgTypes[62]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -6204,7 +6853,7 @@ func (x *Report) String() string {
 func (*Report) ProtoMessage() {}
 
 func (x *Report) ProtoReflect() protoreflect.Message {
-	mi := &file_cnspec_policy_proto_msgTypes[58]
+	mi := &file_cnspec_policy_proto_msgTypes[62]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -6217,7 +6866,7 @@ func (x *Report) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Report.ProtoReflect.Descriptor instead.
 func (*Report) Descriptor() ([]byte, []int) {
-	return file_cnspec_policy_proto_rawDescGZIP(), []int{58}
+	return file_cnspec_policy_proto_rawDescGZIP(), []int{62}
 }
 
 func (x *Report) GetScoringMrn() string {
@@ -6334,7 +6983,7 @@ type Reports struct {
 
 func (x *Reports) Reset() {
 	*x = Reports{}
-	mi := &file_cnspec_policy_proto_msgTypes[59]
+	mi := &file_cnspec_policy_proto_msgTypes[63]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -6346,7 +6995,7 @@ func (x *Reports) String() string {
 func (*Reports) ProtoMessage() {}
 
 func (x *Reports) ProtoReflect() protoreflect.Message {
-	mi := &file_cnspec_policy_proto_msgTypes[59]
+	mi := &file_cnspec_policy_proto_msgTypes[63]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -6359,7 +7008,7 @@ func (x *Reports) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Reports.ProtoReflect.Descriptor instead.
 func (*Reports) Descriptor() ([]byte, []int) {
-	return file_cnspec_policy_proto_rawDescGZIP(), []int{59}
+	return file_cnspec_policy_proto_rawDescGZIP(), []int{63}
 }
 
 func (x *Reports) GetReports() []*Report {
@@ -6385,13 +7034,18 @@ type ReportCollection struct {
 	// What became of each exception read from config for an asset (ADR-0006),
 	// keyed by asset MRN. Local output, never sent upstream.
 	ExceptionDecisions map[string]*ExceptionDecisions `protobuf:"bytes,8,rep,name=exception_decisions,json=exceptionDecisions,proto3" json:"exception_decisions,omitempty" protobuf_key:"bytes,1,opt,name=key" protobuf_val:"bytes,2,opt,name=value"`
-	unknownFields      protoimpl.UnknownFields
-	sizeCache          protoimpl.SizeCache
+	// How each asset's vulnerabilities were assessed, keyed by asset MRN. An
+	// asset with an entry in vuln_reports has one here too; an entry here
+	// without a report means the scan has no vulnerability data for the asset,
+	// and says why.
+	VulnAssessments map[string]*VulnAssessment `protobuf:"bytes,9,rep,name=vuln_assessments,json=vulnAssessments,proto3" json:"vuln_assessments,omitempty" protobuf_key:"bytes,1,opt,name=key" protobuf_val:"bytes,2,opt,name=value"`
+	unknownFields   protoimpl.UnknownFields
+	sizeCache       protoimpl.SizeCache
 }
 
 func (x *ReportCollection) Reset() {
 	*x = ReportCollection{}
-	mi := &file_cnspec_policy_proto_msgTypes[60]
+	mi := &file_cnspec_policy_proto_msgTypes[64]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -6403,7 +7057,7 @@ func (x *ReportCollection) String() string {
 func (*ReportCollection) ProtoMessage() {}
 
 func (x *ReportCollection) ProtoReflect() protoreflect.Message {
-	mi := &file_cnspec_policy_proto_msgTypes[60]
+	mi := &file_cnspec_policy_proto_msgTypes[64]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -6416,7 +7070,7 @@ func (x *ReportCollection) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ReportCollection.ProtoReflect.Descriptor instead.
 func (*ReportCollection) Descriptor() ([]byte, []int) {
-	return file_cnspec_policy_proto_rawDescGZIP(), []int{60}
+	return file_cnspec_policy_proto_rawDescGZIP(), []int{64}
 }
 
 func (x *ReportCollection) GetAssets() map[string]*inventory.Asset {
@@ -6475,6 +7129,13 @@ func (x *ReportCollection) GetExceptionDecisions() map[string]*ExceptionDecision
 	return nil
 }
 
+func (x *ReportCollection) GetVulnAssessments() map[string]*VulnAssessment {
+	if x != nil {
+		return x.VulnAssessments
+	}
+	return nil
+}
+
 type FrameworkReport struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	ScoringMrn    string                 `protobuf:"bytes,1,opt,name=scoring_mrn,json=scoringMrn,proto3" json:"scoring_mrn,omitempty"`
@@ -6487,7 +7148,7 @@ type FrameworkReport struct {
 
 func (x *FrameworkReport) Reset() {
 	*x = FrameworkReport{}
-	mi := &file_cnspec_policy_proto_msgTypes[61]
+	mi := &file_cnspec_policy_proto_msgTypes[65]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -6499,7 +7160,7 @@ func (x *FrameworkReport) String() string {
 func (*FrameworkReport) ProtoMessage() {}
 
 func (x *FrameworkReport) ProtoReflect() protoreflect.Message {
-	mi := &file_cnspec_policy_proto_msgTypes[61]
+	mi := &file_cnspec_policy_proto_msgTypes[65]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -6512,7 +7173,7 @@ func (x *FrameworkReport) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use FrameworkReport.ProtoReflect.Descriptor instead.
 func (*FrameworkReport) Descriptor() ([]byte, []int) {
-	return file_cnspec_policy_proto_rawDescGZIP(), []int{61}
+	return file_cnspec_policy_proto_rawDescGZIP(), []int{65}
 }
 
 func (x *FrameworkReport) GetScoringMrn() string {
@@ -6563,7 +7224,7 @@ type ControlScore struct {
 
 func (x *ControlScore) Reset() {
 	*x = ControlScore{}
-	mi := &file_cnspec_policy_proto_msgTypes[62]
+	mi := &file_cnspec_policy_proto_msgTypes[66]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -6575,7 +7236,7 @@ func (x *ControlScore) String() string {
 func (*ControlScore) ProtoMessage() {}
 
 func (x *ControlScore) ProtoReflect() protoreflect.Message {
-	mi := &file_cnspec_policy_proto_msgTypes[62]
+	mi := &file_cnspec_policy_proto_msgTypes[66]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -6588,7 +7249,7 @@ func (x *ControlScore) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ControlScore.ProtoReflect.Descriptor instead.
 func (*ControlScore) Descriptor() ([]byte, []int) {
-	return file_cnspec_policy_proto_rawDescGZIP(), []int{62}
+	return file_cnspec_policy_proto_rawDescGZIP(), []int{66}
 }
 
 func (x *ControlScore) GetMrn() string {
@@ -6682,7 +7343,7 @@ type Cvss struct {
 
 func (x *Cvss) Reset() {
 	*x = Cvss{}
-	mi := &file_cnspec_policy_proto_msgTypes[63]
+	mi := &file_cnspec_policy_proto_msgTypes[67]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -6694,7 +7355,7 @@ func (x *Cvss) String() string {
 func (*Cvss) ProtoMessage() {}
 
 func (x *Cvss) ProtoReflect() protoreflect.Message {
-	mi := &file_cnspec_policy_proto_msgTypes[63]
+	mi := &file_cnspec_policy_proto_msgTypes[67]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -6707,7 +7368,7 @@ func (x *Cvss) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Cvss.ProtoReflect.Descriptor instead.
 func (*Cvss) Descriptor() ([]byte, []int) {
-	return file_cnspec_policy_proto_rawDescGZIP(), []int{63}
+	return file_cnspec_policy_proto_rawDescGZIP(), []int{67}
 }
 
 func (x *Cvss) GetId() string {
@@ -6761,7 +7422,7 @@ type CvssStats struct {
 
 func (x *CvssStats) Reset() {
 	*x = CvssStats{}
-	mi := &file_cnspec_policy_proto_msgTypes[64]
+	mi := &file_cnspec_policy_proto_msgTypes[68]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -6773,7 +7434,7 @@ func (x *CvssStats) String() string {
 func (*CvssStats) ProtoMessage() {}
 
 func (x *CvssStats) ProtoReflect() protoreflect.Message {
-	mi := &file_cnspec_policy_proto_msgTypes[64]
+	mi := &file_cnspec_policy_proto_msgTypes[68]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -6786,7 +7447,7 @@ func (x *CvssStats) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CvssStats.ProtoReflect.Descriptor instead.
 func (*CvssStats) Descriptor() ([]byte, []int) {
-	return file_cnspec_policy_proto_rawDescGZIP(), []int{64}
+	return file_cnspec_policy_proto_rawDescGZIP(), []int{68}
 }
 
 func (x *CvssStats) GetTotal() uint32 {
@@ -6881,7 +7542,7 @@ type Score struct {
 
 func (x *Score) Reset() {
 	*x = Score{}
-	mi := &file_cnspec_policy_proto_msgTypes[65]
+	mi := &file_cnspec_policy_proto_msgTypes[69]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -6893,7 +7554,7 @@ func (x *Score) String() string {
 func (*Score) ProtoMessage() {}
 
 func (x *Score) ProtoReflect() protoreflect.Message {
-	mi := &file_cnspec_policy_proto_msgTypes[65]
+	mi := &file_cnspec_policy_proto_msgTypes[69]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -6906,7 +7567,7 @@ func (x *Score) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Score.ProtoReflect.Descriptor instead.
 func (*Score) Descriptor() ([]byte, []int) {
-	return file_cnspec_policy_proto_rawDescGZIP(), []int{65}
+	return file_cnspec_policy_proto_rawDescGZIP(), []int{69}
 }
 
 func (x *Score) GetRiskScore() uint32 {
@@ -7027,7 +7688,7 @@ type ScoreDelta struct {
 
 func (x *ScoreDelta) Reset() {
 	*x = ScoreDelta{}
-	mi := &file_cnspec_policy_proto_msgTypes[66]
+	mi := &file_cnspec_policy_proto_msgTypes[70]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -7039,7 +7700,7 @@ func (x *ScoreDelta) String() string {
 func (*ScoreDelta) ProtoMessage() {}
 
 func (x *ScoreDelta) ProtoReflect() protoreflect.Message {
-	mi := &file_cnspec_policy_proto_msgTypes[66]
+	mi := &file_cnspec_policy_proto_msgTypes[70]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -7052,7 +7713,7 @@ func (x *ScoreDelta) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ScoreDelta.ProtoReflect.Descriptor instead.
 func (*ScoreDelta) Descriptor() ([]byte, []int) {
-	return file_cnspec_policy_proto_rawDescGZIP(), []int{66}
+	return file_cnspec_policy_proto_rawDescGZIP(), []int{70}
 }
 
 func (x *ScoreDelta) GetRiskScore() uint32 {
@@ -7104,7 +7765,7 @@ type ScoredRiskFactor struct {
 
 func (x *ScoredRiskFactor) Reset() {
 	*x = ScoredRiskFactor{}
-	mi := &file_cnspec_policy_proto_msgTypes[67]
+	mi := &file_cnspec_policy_proto_msgTypes[71]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -7116,7 +7777,7 @@ func (x *ScoredRiskFactor) String() string {
 func (*ScoredRiskFactor) ProtoMessage() {}
 
 func (x *ScoredRiskFactor) ProtoReflect() protoreflect.Message {
-	mi := &file_cnspec_policy_proto_msgTypes[67]
+	mi := &file_cnspec_policy_proto_msgTypes[71]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -7129,7 +7790,7 @@ func (x *ScoredRiskFactor) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ScoredRiskFactor.ProtoReflect.Descriptor instead.
 func (*ScoredRiskFactor) Descriptor() ([]byte, []int) {
-	return file_cnspec_policy_proto_rawDescGZIP(), []int{67}
+	return file_cnspec_policy_proto_rawDescGZIP(), []int{71}
 }
 
 func (x *ScoredRiskFactor) GetMrn() string {
@@ -7176,7 +7837,7 @@ type ScoredRiskFactors struct {
 
 func (x *ScoredRiskFactors) Reset() {
 	*x = ScoredRiskFactors{}
-	mi := &file_cnspec_policy_proto_msgTypes[68]
+	mi := &file_cnspec_policy_proto_msgTypes[72]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -7188,7 +7849,7 @@ func (x *ScoredRiskFactors) String() string {
 func (*ScoredRiskFactors) ProtoMessage() {}
 
 func (x *ScoredRiskFactors) ProtoReflect() protoreflect.Message {
-	mi := &file_cnspec_policy_proto_msgTypes[68]
+	mi := &file_cnspec_policy_proto_msgTypes[72]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -7201,7 +7862,7 @@ func (x *ScoredRiskFactors) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ScoredRiskFactors.ProtoReflect.Descriptor instead.
 func (*ScoredRiskFactors) Descriptor() ([]byte, []int) {
-	return file_cnspec_policy_proto_rawDescGZIP(), []int{68}
+	return file_cnspec_policy_proto_rawDescGZIP(), []int{72}
 }
 
 func (x *ScoredRiskFactors) GetItems() []*ScoredRiskFactor {
@@ -7224,7 +7885,7 @@ type RiskFactorStats struct {
 
 func (x *RiskFactorStats) Reset() {
 	*x = RiskFactorStats{}
-	mi := &file_cnspec_policy_proto_msgTypes[69]
+	mi := &file_cnspec_policy_proto_msgTypes[73]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -7236,7 +7897,7 @@ func (x *RiskFactorStats) String() string {
 func (*RiskFactorStats) ProtoMessage() {}
 
 func (x *RiskFactorStats) ProtoReflect() protoreflect.Message {
-	mi := &file_cnspec_policy_proto_msgTypes[69]
+	mi := &file_cnspec_policy_proto_msgTypes[73]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -7249,7 +7910,7 @@ func (x *RiskFactorStats) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RiskFactorStats.ProtoReflect.Descriptor instead.
 func (*RiskFactorStats) Descriptor() ([]byte, []int) {
-	return file_cnspec_policy_proto_rawDescGZIP(), []int{69}
+	return file_cnspec_policy_proto_rawDescGZIP(), []int{73}
 }
 
 func (x *RiskFactorStats) GetMrn() string {
@@ -7296,7 +7957,7 @@ type RiskFactorsStats struct {
 
 func (x *RiskFactorsStats) Reset() {
 	*x = RiskFactorsStats{}
-	mi := &file_cnspec_policy_proto_msgTypes[70]
+	mi := &file_cnspec_policy_proto_msgTypes[74]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -7308,7 +7969,7 @@ func (x *RiskFactorsStats) String() string {
 func (*RiskFactorsStats) ProtoMessage() {}
 
 func (x *RiskFactorsStats) ProtoReflect() protoreflect.Message {
-	mi := &file_cnspec_policy_proto_msgTypes[70]
+	mi := &file_cnspec_policy_proto_msgTypes[74]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -7321,7 +7982,7 @@ func (x *RiskFactorsStats) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RiskFactorsStats.ProtoReflect.Descriptor instead.
 func (*RiskFactorsStats) Descriptor() ([]byte, []int) {
-	return file_cnspec_policy_proto_rawDescGZIP(), []int{70}
+	return file_cnspec_policy_proto_rawDescGZIP(), []int{74}
 }
 
 func (x *RiskFactorsStats) GetItems() []*RiskFactorStats {
@@ -7347,7 +8008,7 @@ type Stats struct {
 
 func (x *Stats) Reset() {
 	*x = Stats{}
-	mi := &file_cnspec_policy_proto_msgTypes[71]
+	mi := &file_cnspec_policy_proto_msgTypes[75]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -7359,7 +8020,7 @@ func (x *Stats) String() string {
 func (*Stats) ProtoMessage() {}
 
 func (x *Stats) ProtoReflect() protoreflect.Message {
-	mi := &file_cnspec_policy_proto_msgTypes[71]
+	mi := &file_cnspec_policy_proto_msgTypes[75]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -7372,7 +8033,7 @@ func (x *Stats) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Stats.ProtoReflect.Descriptor instead.
 func (*Stats) Descriptor() ([]byte, []int) {
-	return file_cnspec_policy_proto_rawDescGZIP(), []int{71}
+	return file_cnspec_policy_proto_rawDescGZIP(), []int{75}
 }
 
 func (x *Stats) GetTotal() uint32 {
@@ -7447,7 +8108,7 @@ type ScoreDistribution struct {
 
 func (x *ScoreDistribution) Reset() {
 	*x = ScoreDistribution{}
-	mi := &file_cnspec_policy_proto_msgTypes[72]
+	mi := &file_cnspec_policy_proto_msgTypes[76]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -7459,7 +8120,7 @@ func (x *ScoreDistribution) String() string {
 func (*ScoreDistribution) ProtoMessage() {}
 
 func (x *ScoreDistribution) ProtoReflect() protoreflect.Message {
-	mi := &file_cnspec_policy_proto_msgTypes[72]
+	mi := &file_cnspec_policy_proto_msgTypes[76]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -7472,7 +8133,7 @@ func (x *ScoreDistribution) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ScoreDistribution.ProtoReflect.Descriptor instead.
 func (*ScoreDistribution) Descriptor() ([]byte, []int) {
-	return file_cnspec_policy_proto_rawDescGZIP(), []int{72}
+	return file_cnspec_policy_proto_rawDescGZIP(), []int{76}
 }
 
 func (x *ScoreDistribution) GetTotal() uint32 {
@@ -7572,7 +8233,7 @@ type ScoreStats struct {
 
 func (x *ScoreStats) Reset() {
 	*x = ScoreStats{}
-	mi := &file_cnspec_policy_proto_msgTypes[73]
+	mi := &file_cnspec_policy_proto_msgTypes[77]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -7584,7 +8245,7 @@ func (x *ScoreStats) String() string {
 func (*ScoreStats) ProtoMessage() {}
 
 func (x *ScoreStats) ProtoReflect() protoreflect.Message {
-	mi := &file_cnspec_policy_proto_msgTypes[73]
+	mi := &file_cnspec_policy_proto_msgTypes[77]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -7597,7 +8258,7 @@ func (x *ScoreStats) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ScoreStats.ProtoReflect.Descriptor instead.
 func (*ScoreStats) Descriptor() ([]byte, []int) {
-	return file_cnspec_policy_proto_rawDescGZIP(), []int{73}
+	return file_cnspec_policy_proto_rawDescGZIP(), []int{77}
 }
 
 func (x *ScoreStats) GetAssets() uint64 {
@@ -7720,7 +8381,7 @@ type AssetFindingsStats struct {
 
 func (x *AssetFindingsStats) Reset() {
 	*x = AssetFindingsStats{}
-	mi := &file_cnspec_policy_proto_msgTypes[74]
+	mi := &file_cnspec_policy_proto_msgTypes[78]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -7732,7 +8393,7 @@ func (x *AssetFindingsStats) String() string {
 func (*AssetFindingsStats) ProtoMessage() {}
 
 func (x *AssetFindingsStats) ProtoReflect() protoreflect.Message {
-	mi := &file_cnspec_policy_proto_msgTypes[74]
+	mi := &file_cnspec_policy_proto_msgTypes[78]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -7745,7 +8406,7 @@ func (x *AssetFindingsStats) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AssetFindingsStats.ProtoReflect.Descriptor instead.
 func (*AssetFindingsStats) Descriptor() ([]byte, []int) {
-	return file_cnspec_policy_proto_rawDescGZIP(), []int{74}
+	return file_cnspec_policy_proto_rawDescGZIP(), []int{78}
 }
 
 func (x *AssetFindingsStats) GetAsset() string {
@@ -7805,7 +8466,7 @@ type Empty struct {
 
 func (x *Empty) Reset() {
 	*x = Empty{}
-	mi := &file_cnspec_policy_proto_msgTypes[75]
+	mi := &file_cnspec_policy_proto_msgTypes[79]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -7817,7 +8478,7 @@ func (x *Empty) String() string {
 func (*Empty) ProtoMessage() {}
 
 func (x *Empty) ProtoReflect() protoreflect.Message {
-	mi := &file_cnspec_policy_proto_msgTypes[75]
+	mi := &file_cnspec_policy_proto_msgTypes[79]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -7830,7 +8491,7 @@ func (x *Empty) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Empty.ProtoReflect.Descriptor instead.
 func (*Empty) Descriptor() ([]byte, []int) {
-	return file_cnspec_policy_proto_rawDescGZIP(), []int{75}
+	return file_cnspec_policy_proto_rawDescGZIP(), []int{79}
 }
 
 // MRNs are used to uniquely identify resources. They are globally unique.
@@ -7843,7 +8504,7 @@ type Mrn struct {
 
 func (x *Mrn) Reset() {
 	*x = Mrn{}
-	mi := &file_cnspec_policy_proto_msgTypes[76]
+	mi := &file_cnspec_policy_proto_msgTypes[80]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -7855,7 +8516,7 @@ func (x *Mrn) String() string {
 func (*Mrn) ProtoMessage() {}
 
 func (x *Mrn) ProtoReflect() protoreflect.Message {
-	mi := &file_cnspec_policy_proto_msgTypes[76]
+	mi := &file_cnspec_policy_proto_msgTypes[80]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -7868,7 +8529,7 @@ func (x *Mrn) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Mrn.ProtoReflect.Descriptor instead.
 func (*Mrn) Descriptor() ([]byte, []int) {
-	return file_cnspec_policy_proto_rawDescGZIP(), []int{76}
+	return file_cnspec_policy_proto_rawDescGZIP(), []int{80}
 }
 
 func (x *Mrn) GetMrn() string {
@@ -7887,7 +8548,7 @@ type Mqueries struct {
 
 func (x *Mqueries) Reset() {
 	*x = Mqueries{}
-	mi := &file_cnspec_policy_proto_msgTypes[77]
+	mi := &file_cnspec_policy_proto_msgTypes[81]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -7899,7 +8560,7 @@ func (x *Mqueries) String() string {
 func (*Mqueries) ProtoMessage() {}
 
 func (x *Mqueries) ProtoReflect() protoreflect.Message {
-	mi := &file_cnspec_policy_proto_msgTypes[77]
+	mi := &file_cnspec_policy_proto_msgTypes[81]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -7912,12 +8573,182 @@ func (x *Mqueries) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Mqueries.ProtoReflect.Descriptor instead.
 func (*Mqueries) Descriptor() ([]byte, []int) {
-	return file_cnspec_policy_proto_rawDescGZIP(), []int{77}
+	return file_cnspec_policy_proto_rawDescGZIP(), []int{81}
 }
 
 func (x *Mqueries) GetItems() []*Mquery {
 	if x != nil {
 		return x.Items
+	}
+	return nil
+}
+
+type GetPolicyFiltersV2Req struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// The MRN of the policy or of the asset whose filters are requested.
+	Mrn           string `protobuf:"bytes,1,opt,name=mrn,proto3" json:"mrn,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *GetPolicyFiltersV2Req) Reset() {
+	*x = GetPolicyFiltersV2Req{}
+	mi := &file_cnspec_policy_proto_msgTypes[82]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *GetPolicyFiltersV2Req) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*GetPolicyFiltersV2Req) ProtoMessage() {}
+
+func (x *GetPolicyFiltersV2Req) ProtoReflect() protoreflect.Message {
+	mi := &file_cnspec_policy_proto_msgTypes[82]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use GetPolicyFiltersV2Req.ProtoReflect.Descriptor instead.
+func (*GetPolicyFiltersV2Req) Descriptor() ([]byte, []int) {
+	return file_cnspec_policy_proto_rawDescGZIP(), []int{82}
+}
+
+func (x *GetPolicyFiltersV2Req) GetMrn() string {
+	if x != nil {
+		return x.Mrn
+	}
+	return ""
+}
+
+// GetPolicyFiltersV2Resp is the response of GetPolicyFilters (Mqueries) with
+// the dependencies added: the filters have the field number of Mqueries.items.
+// So the bytes of this message are also a valid Mqueries, and a reader of
+// Mqueries gets the filters and does not see the dependencies. A service can
+// keep one stored response and answer both calls with it. Do not change the
+// number of filters, and do not use field 1.
+type GetPolicyFiltersV2Resp struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Every asset filter of the policy, the same as GetPolicyFilters returns.
+	Filters []*Mquery `protobuf:"bytes,2,rep,name=filters,proto3" json:"filters,omitempty"`
+	// The filters that only matter when another filter matched. A filter that is
+	// not listed here is unconditional. The list is best effort: a filter that
+	// is missing here is evaluated, which gives the same resolved policy. A
+	// service that sends dependencies must resolve the asset with the V2
+	// filter rules (the mql feature PolicyFiltersV2).
+	Dependencies  []*FilterDependency `protobuf:"bytes,3,rep,name=dependencies,proto3" json:"dependencies,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *GetPolicyFiltersV2Resp) Reset() {
+	*x = GetPolicyFiltersV2Resp{}
+	mi := &file_cnspec_policy_proto_msgTypes[83]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *GetPolicyFiltersV2Resp) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*GetPolicyFiltersV2Resp) ProtoMessage() {}
+
+func (x *GetPolicyFiltersV2Resp) ProtoReflect() protoreflect.Message {
+	mi := &file_cnspec_policy_proto_msgTypes[83]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use GetPolicyFiltersV2Resp.ProtoReflect.Descriptor instead.
+func (*GetPolicyFiltersV2Resp) Descriptor() ([]byte, []int) {
+	return file_cnspec_policy_proto_rawDescGZIP(), []int{83}
+}
+
+func (x *GetPolicyFiltersV2Resp) GetFilters() []*Mquery {
+	if x != nil {
+		return x.Filters
+	}
+	return nil
+}
+
+func (x *GetPolicyFiltersV2Resp) GetDependencies() []*FilterDependency {
+	if x != nil {
+		return x.Dependencies
+	}
+	return nil
+}
+
+// FilterDependency names an asset filter that only matters when one of the
+// filters it depends on matched: the filter of a check or query only matters
+// when a filter of its group matched.
+type FilterDependency struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// The code ID of the dependent filter.
+	CodeId string `protobuf:"bytes,1,opt,name=code_id,json=codeId,proto3" json:"code_id,omitempty"`
+	// The code IDs of the filters it depends on. One match is enough. Each of
+	// them is a filter of the same response, and it can be a dependent filter
+	// itself. A client runs the filters level by level: first the ones without
+	// a dependency, and then, again and again, the ones that depend on a filter
+	// that matched. The number of levels is not fixed.
+	DependsOn     []string `protobuf:"bytes,2,rep,name=depends_on,json=dependsOn,proto3" json:"depends_on,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *FilterDependency) Reset() {
+	*x = FilterDependency{}
+	mi := &file_cnspec_policy_proto_msgTypes[84]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *FilterDependency) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*FilterDependency) ProtoMessage() {}
+
+func (x *FilterDependency) ProtoReflect() protoreflect.Message {
+	mi := &file_cnspec_policy_proto_msgTypes[84]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use FilterDependency.ProtoReflect.Descriptor instead.
+func (*FilterDependency) Descriptor() ([]byte, []int) {
+	return file_cnspec_policy_proto_rawDescGZIP(), []int{84}
+}
+
+func (x *FilterDependency) GetCodeId() string {
+	if x != nil {
+		return x.CodeId
+	}
+	return ""
+}
+
+func (x *FilterDependency) GetDependsOn() []string {
+	if x != nil {
+		return x.DependsOn
 	}
 	return nil
 }
@@ -7932,7 +8763,7 @@ type ListReq struct {
 
 func (x *ListReq) Reset() {
 	*x = ListReq{}
-	mi := &file_cnspec_policy_proto_msgTypes[78]
+	mi := &file_cnspec_policy_proto_msgTypes[85]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -7944,7 +8775,7 @@ func (x *ListReq) String() string {
 func (*ListReq) ProtoMessage() {}
 
 func (x *ListReq) ProtoReflect() protoreflect.Message {
-	mi := &file_cnspec_policy_proto_msgTypes[78]
+	mi := &file_cnspec_policy_proto_msgTypes[85]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -7957,7 +8788,7 @@ func (x *ListReq) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListReq.ProtoReflect.Descriptor instead.
 func (*ListReq) Descriptor() ([]byte, []int) {
-	return file_cnspec_policy_proto_rawDescGZIP(), []int{78}
+	return file_cnspec_policy_proto_rawDescGZIP(), []int{85}
 }
 
 func (x *ListReq) GetOwnerMrn() string {
@@ -7987,7 +8818,7 @@ type DefaultPoliciesReq struct {
 
 func (x *DefaultPoliciesReq) Reset() {
 	*x = DefaultPoliciesReq{}
-	mi := &file_cnspec_policy_proto_msgTypes[79]
+	mi := &file_cnspec_policy_proto_msgTypes[86]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -7999,7 +8830,7 @@ func (x *DefaultPoliciesReq) String() string {
 func (*DefaultPoliciesReq) ProtoMessage() {}
 
 func (x *DefaultPoliciesReq) ProtoReflect() protoreflect.Message {
-	mi := &file_cnspec_policy_proto_msgTypes[79]
+	mi := &file_cnspec_policy_proto_msgTypes[86]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -8012,7 +8843,7 @@ func (x *DefaultPoliciesReq) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DefaultPoliciesReq.ProtoReflect.Descriptor instead.
 func (*DefaultPoliciesReq) Descriptor() ([]byte, []int) {
-	return file_cnspec_policy_proto_rawDescGZIP(), []int{79}
+	return file_cnspec_policy_proto_rawDescGZIP(), []int{86}
 }
 
 func (x *DefaultPoliciesReq) GetKind() string {
@@ -8059,7 +8890,7 @@ type URLs struct {
 
 func (x *URLs) Reset() {
 	*x = URLs{}
-	mi := &file_cnspec_policy_proto_msgTypes[80]
+	mi := &file_cnspec_policy_proto_msgTypes[87]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -8071,7 +8902,7 @@ func (x *URLs) String() string {
 func (*URLs) ProtoMessage() {}
 
 func (x *URLs) ProtoReflect() protoreflect.Message {
-	mi := &file_cnspec_policy_proto_msgTypes[80]
+	mi := &file_cnspec_policy_proto_msgTypes[87]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -8084,7 +8915,7 @@ func (x *URLs) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use URLs.ProtoReflect.Descriptor instead.
 func (*URLs) Descriptor() ([]byte, []int) {
-	return file_cnspec_policy_proto_rawDescGZIP(), []int{80}
+	return file_cnspec_policy_proto_rawDescGZIP(), []int{87}
 }
 
 func (x *URLs) GetUrls() []string {
@@ -8107,7 +8938,7 @@ type PolicyAssignment struct {
 
 func (x *PolicyAssignment) Reset() {
 	*x = PolicyAssignment{}
-	mi := &file_cnspec_policy_proto_msgTypes[81]
+	mi := &file_cnspec_policy_proto_msgTypes[88]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -8119,7 +8950,7 @@ func (x *PolicyAssignment) String() string {
 func (*PolicyAssignment) ProtoMessage() {}
 
 func (x *PolicyAssignment) ProtoReflect() protoreflect.Message {
-	mi := &file_cnspec_policy_proto_msgTypes[81]
+	mi := &file_cnspec_policy_proto_msgTypes[88]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -8132,7 +8963,7 @@ func (x *PolicyAssignment) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use PolicyAssignment.ProtoReflect.Descriptor instead.
 func (*PolicyAssignment) Descriptor() ([]byte, []int) {
-	return file_cnspec_policy_proto_rawDescGZIP(), []int{81}
+	return file_cnspec_policy_proto_rawDescGZIP(), []int{88}
 }
 
 func (x *PolicyAssignment) GetAssetMrn() string {
@@ -8181,7 +9012,7 @@ type PolicyMutationDelta struct {
 
 func (x *PolicyMutationDelta) Reset() {
 	*x = PolicyMutationDelta{}
-	mi := &file_cnspec_policy_proto_msgTypes[82]
+	mi := &file_cnspec_policy_proto_msgTypes[89]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -8193,7 +9024,7 @@ func (x *PolicyMutationDelta) String() string {
 func (*PolicyMutationDelta) ProtoMessage() {}
 
 func (x *PolicyMutationDelta) ProtoReflect() protoreflect.Message {
-	mi := &file_cnspec_policy_proto_msgTypes[82]
+	mi := &file_cnspec_policy_proto_msgTypes[89]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -8206,7 +9037,7 @@ func (x *PolicyMutationDelta) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use PolicyMutationDelta.ProtoReflect.Descriptor instead.
 func (*PolicyMutationDelta) Descriptor() ([]byte, []int) {
-	return file_cnspec_policy_proto_rawDescGZIP(), []int{82}
+	return file_cnspec_policy_proto_rawDescGZIP(), []int{89}
 }
 
 func (x *PolicyMutationDelta) GetPolicyMrn() string {
@@ -8241,7 +9072,7 @@ type PolicyDelta struct {
 
 func (x *PolicyDelta) Reset() {
 	*x = PolicyDelta{}
-	mi := &file_cnspec_policy_proto_msgTypes[83]
+	mi := &file_cnspec_policy_proto_msgTypes[90]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -8253,7 +9084,7 @@ func (x *PolicyDelta) String() string {
 func (*PolicyDelta) ProtoMessage() {}
 
 func (x *PolicyDelta) ProtoReflect() protoreflect.Message {
-	mi := &file_cnspec_policy_proto_msgTypes[83]
+	mi := &file_cnspec_policy_proto_msgTypes[90]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -8266,7 +9097,7 @@ func (x *PolicyDelta) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use PolicyDelta.ProtoReflect.Descriptor instead.
 func (*PolicyDelta) Descriptor() ([]byte, []int) {
-	return file_cnspec_policy_proto_rawDescGZIP(), []int{83}
+	return file_cnspec_policy_proto_rawDescGZIP(), []int{90}
 }
 
 func (x *PolicyDelta) GetPolicyMrn() string {
@@ -8300,7 +9131,7 @@ type ResolveReq struct {
 
 func (x *ResolveReq) Reset() {
 	*x = ResolveReq{}
-	mi := &file_cnspec_policy_proto_msgTypes[84]
+	mi := &file_cnspec_policy_proto_msgTypes[91]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -8312,7 +9143,7 @@ func (x *ResolveReq) String() string {
 func (*ResolveReq) ProtoMessage() {}
 
 func (x *ResolveReq) ProtoReflect() protoreflect.Message {
-	mi := &file_cnspec_policy_proto_msgTypes[84]
+	mi := &file_cnspec_policy_proto_msgTypes[91]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -8325,7 +9156,7 @@ func (x *ResolveReq) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ResolveReq.ProtoReflect.Descriptor instead.
 func (*ResolveReq) Descriptor() ([]byte, []int) {
-	return file_cnspec_policy_proto_rawDescGZIP(), []int{84}
+	return file_cnspec_policy_proto_rawDescGZIP(), []int{91}
 }
 
 func (x *ResolveReq) GetPolicyMrn() string {
@@ -8352,7 +9183,7 @@ type UpdateAssetJobsReq struct {
 
 func (x *UpdateAssetJobsReq) Reset() {
 	*x = UpdateAssetJobsReq{}
-	mi := &file_cnspec_policy_proto_msgTypes[85]
+	mi := &file_cnspec_policy_proto_msgTypes[92]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -8364,7 +9195,7 @@ func (x *UpdateAssetJobsReq) String() string {
 func (*UpdateAssetJobsReq) ProtoMessage() {}
 
 func (x *UpdateAssetJobsReq) ProtoReflect() protoreflect.Message {
-	mi := &file_cnspec_policy_proto_msgTypes[85]
+	mi := &file_cnspec_policy_proto_msgTypes[92]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -8377,7 +9208,7 @@ func (x *UpdateAssetJobsReq) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use UpdateAssetJobsReq.ProtoReflect.Descriptor instead.
 func (*UpdateAssetJobsReq) Descriptor() ([]byte, []int) {
-	return file_cnspec_policy_proto_rawDescGZIP(), []int{85}
+	return file_cnspec_policy_proto_rawDescGZIP(), []int{92}
 }
 
 func (x *UpdateAssetJobsReq) GetAssetMrn() string {
@@ -8414,7 +9245,7 @@ type ExceptionSource struct {
 
 func (x *ExceptionSource) Reset() {
 	*x = ExceptionSource{}
-	mi := &file_cnspec_policy_proto_msgTypes[86]
+	mi := &file_cnspec_policy_proto_msgTypes[93]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -8426,7 +9257,7 @@ func (x *ExceptionSource) String() string {
 func (*ExceptionSource) ProtoMessage() {}
 
 func (x *ExceptionSource) ProtoReflect() protoreflect.Message {
-	mi := &file_cnspec_policy_proto_msgTypes[86]
+	mi := &file_cnspec_policy_proto_msgTypes[93]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -8439,7 +9270,7 @@ func (x *ExceptionSource) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ExceptionSource.ProtoReflect.Descriptor instead.
 func (*ExceptionSource) Descriptor() ([]byte, []int) {
-	return file_cnspec_policy_proto_rawDescGZIP(), []int{86}
+	return file_cnspec_policy_proto_rawDescGZIP(), []int{93}
 }
 
 func (x *ExceptionSource) GetScope() string {
@@ -8504,7 +9335,7 @@ type ExceptionEntry struct {
 
 func (x *ExceptionEntry) Reset() {
 	*x = ExceptionEntry{}
-	mi := &file_cnspec_policy_proto_msgTypes[87]
+	mi := &file_cnspec_policy_proto_msgTypes[94]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -8516,7 +9347,7 @@ func (x *ExceptionEntry) String() string {
 func (*ExceptionEntry) ProtoMessage() {}
 
 func (x *ExceptionEntry) ProtoReflect() protoreflect.Message {
-	mi := &file_cnspec_policy_proto_msgTypes[87]
+	mi := &file_cnspec_policy_proto_msgTypes[94]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -8529,7 +9360,7 @@ func (x *ExceptionEntry) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ExceptionEntry.ProtoReflect.Descriptor instead.
 func (*ExceptionEntry) Descriptor() ([]byte, []int) {
-	return file_cnspec_policy_proto_rawDescGZIP(), []int{87}
+	return file_cnspec_policy_proto_rawDescGZIP(), []int{94}
 }
 
 func (x *ExceptionEntry) GetKey() string {
@@ -8620,7 +9451,7 @@ type ExceptionSourceDeclaration struct {
 
 func (x *ExceptionSourceDeclaration) Reset() {
 	*x = ExceptionSourceDeclaration{}
-	mi := &file_cnspec_policy_proto_msgTypes[88]
+	mi := &file_cnspec_policy_proto_msgTypes[95]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -8632,7 +9463,7 @@ func (x *ExceptionSourceDeclaration) String() string {
 func (*ExceptionSourceDeclaration) ProtoMessage() {}
 
 func (x *ExceptionSourceDeclaration) ProtoReflect() protoreflect.Message {
-	mi := &file_cnspec_policy_proto_msgTypes[88]
+	mi := &file_cnspec_policy_proto_msgTypes[95]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -8645,7 +9476,7 @@ func (x *ExceptionSourceDeclaration) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ExceptionSourceDeclaration.ProtoReflect.Descriptor instead.
 func (*ExceptionSourceDeclaration) Descriptor() ([]byte, []int) {
-	return file_cnspec_policy_proto_rawDescGZIP(), []int{88}
+	return file_cnspec_policy_proto_rawDescGZIP(), []int{95}
 }
 
 func (x *ExceptionSourceDeclaration) GetSource() *ExceptionSource {
@@ -8683,7 +9514,7 @@ type ExceptionDecision struct {
 
 func (x *ExceptionDecision) Reset() {
 	*x = ExceptionDecision{}
-	mi := &file_cnspec_policy_proto_msgTypes[89]
+	mi := &file_cnspec_policy_proto_msgTypes[96]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -8695,7 +9526,7 @@ func (x *ExceptionDecision) String() string {
 func (*ExceptionDecision) ProtoMessage() {}
 
 func (x *ExceptionDecision) ProtoReflect() protoreflect.Message {
-	mi := &file_cnspec_policy_proto_msgTypes[89]
+	mi := &file_cnspec_policy_proto_msgTypes[96]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -8708,7 +9539,7 @@ func (x *ExceptionDecision) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ExceptionDecision.ProtoReflect.Descriptor instead.
 func (*ExceptionDecision) Descriptor() ([]byte, []int) {
-	return file_cnspec_policy_proto_rawDescGZIP(), []int{89}
+	return file_cnspec_policy_proto_rawDescGZIP(), []int{96}
 }
 
 func (x *ExceptionDecision) GetEntry() *ExceptionEntry {
@@ -8748,7 +9579,7 @@ type ExceptionDecisions struct {
 
 func (x *ExceptionDecisions) Reset() {
 	*x = ExceptionDecisions{}
-	mi := &file_cnspec_policy_proto_msgTypes[90]
+	mi := &file_cnspec_policy_proto_msgTypes[97]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -8760,7 +9591,7 @@ func (x *ExceptionDecisions) String() string {
 func (*ExceptionDecisions) ProtoMessage() {}
 
 func (x *ExceptionDecisions) ProtoReflect() protoreflect.Message {
-	mi := &file_cnspec_policy_proto_msgTypes[90]
+	mi := &file_cnspec_policy_proto_msgTypes[97]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -8773,7 +9604,7 @@ func (x *ExceptionDecisions) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ExceptionDecisions.ProtoReflect.Descriptor instead.
 func (*ExceptionDecisions) Descriptor() ([]byte, []int) {
-	return file_cnspec_policy_proto_rawDescGZIP(), []int{90}
+	return file_cnspec_policy_proto_rawDescGZIP(), []int{97}
 }
 
 func (x *ExceptionDecisions) GetItems() []*ExceptionDecision {
@@ -8796,7 +9627,7 @@ type SubmitExceptionsReq struct {
 
 func (x *SubmitExceptionsReq) Reset() {
 	*x = SubmitExceptionsReq{}
-	mi := &file_cnspec_policy_proto_msgTypes[91]
+	mi := &file_cnspec_policy_proto_msgTypes[98]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -8808,7 +9639,7 @@ func (x *SubmitExceptionsReq) String() string {
 func (*SubmitExceptionsReq) ProtoMessage() {}
 
 func (x *SubmitExceptionsReq) ProtoReflect() protoreflect.Message {
-	mi := &file_cnspec_policy_proto_msgTypes[91]
+	mi := &file_cnspec_policy_proto_msgTypes[98]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -8821,7 +9652,7 @@ func (x *SubmitExceptionsReq) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SubmitExceptionsReq.ProtoReflect.Descriptor instead.
 func (*SubmitExceptionsReq) Descriptor() ([]byte, []int) {
-	return file_cnspec_policy_proto_rawDescGZIP(), []int{91}
+	return file_cnspec_policy_proto_rawDescGZIP(), []int{98}
 }
 
 func (x *SubmitExceptionsReq) GetScopeMrn() string {
@@ -8855,7 +9686,7 @@ type SubmitExceptionsResp struct {
 
 func (x *SubmitExceptionsResp) Reset() {
 	*x = SubmitExceptionsResp{}
-	mi := &file_cnspec_policy_proto_msgTypes[92]
+	mi := &file_cnspec_policy_proto_msgTypes[99]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -8867,7 +9698,7 @@ func (x *SubmitExceptionsResp) String() string {
 func (*SubmitExceptionsResp) ProtoMessage() {}
 
 func (x *SubmitExceptionsResp) ProtoReflect() protoreflect.Message {
-	mi := &file_cnspec_policy_proto_msgTypes[92]
+	mi := &file_cnspec_policy_proto_msgTypes[99]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -8880,7 +9711,7 @@ func (x *SubmitExceptionsResp) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SubmitExceptionsResp.ProtoReflect.Descriptor instead.
 func (*SubmitExceptionsResp) Descriptor() ([]byte, []int) {
-	return file_cnspec_policy_proto_rawDescGZIP(), []int{92}
+	return file_cnspec_policy_proto_rawDescGZIP(), []int{99}
 }
 
 func (x *SubmitExceptionsResp) GetDecisions() []*ExceptionDecision {
@@ -8910,7 +9741,7 @@ type StoreResultsReq struct {
 
 func (x *StoreResultsReq) Reset() {
 	*x = StoreResultsReq{}
-	mi := &file_cnspec_policy_proto_msgTypes[93]
+	mi := &file_cnspec_policy_proto_msgTypes[100]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -8922,7 +9753,7 @@ func (x *StoreResultsReq) String() string {
 func (*StoreResultsReq) ProtoMessage() {}
 
 func (x *StoreResultsReq) ProtoReflect() protoreflect.Message {
-	mi := &file_cnspec_policy_proto_msgTypes[93]
+	mi := &file_cnspec_policy_proto_msgTypes[100]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -8935,7 +9766,7 @@ func (x *StoreResultsReq) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use StoreResultsReq.ProtoReflect.Descriptor instead.
 func (*StoreResultsReq) Descriptor() ([]byte, []int) {
-	return file_cnspec_policy_proto_rawDescGZIP(), []int{93}
+	return file_cnspec_policy_proto_rawDescGZIP(), []int{100}
 }
 
 func (x *StoreResultsReq) GetAssetMrn() string {
@@ -9014,7 +9845,7 @@ type ReportAssetScanFailedReq struct {
 
 func (x *ReportAssetScanFailedReq) Reset() {
 	*x = ReportAssetScanFailedReq{}
-	mi := &file_cnspec_policy_proto_msgTypes[94]
+	mi := &file_cnspec_policy_proto_msgTypes[101]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -9026,7 +9857,7 @@ func (x *ReportAssetScanFailedReq) String() string {
 func (*ReportAssetScanFailedReq) ProtoMessage() {}
 
 func (x *ReportAssetScanFailedReq) ProtoReflect() protoreflect.Message {
-	mi := &file_cnspec_policy_proto_msgTypes[94]
+	mi := &file_cnspec_policy_proto_msgTypes[101]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -9039,7 +9870,7 @@ func (x *ReportAssetScanFailedReq) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ReportAssetScanFailedReq.ProtoReflect.Descriptor instead.
 func (*ReportAssetScanFailedReq) Descriptor() ([]byte, []int) {
-	return file_cnspec_policy_proto_rawDescGZIP(), []int{94}
+	return file_cnspec_policy_proto_rawDescGZIP(), []int{101}
 }
 
 func (x *ReportAssetScanFailedReq) GetAssetMrn() string {
@@ -9082,7 +9913,7 @@ type ReportAssetActivityStartedReq struct {
 
 func (x *ReportAssetActivityStartedReq) Reset() {
 	*x = ReportAssetActivityStartedReq{}
-	mi := &file_cnspec_policy_proto_msgTypes[95]
+	mi := &file_cnspec_policy_proto_msgTypes[102]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -9094,7 +9925,7 @@ func (x *ReportAssetActivityStartedReq) String() string {
 func (*ReportAssetActivityStartedReq) ProtoMessage() {}
 
 func (x *ReportAssetActivityStartedReq) ProtoReflect() protoreflect.Message {
-	mi := &file_cnspec_policy_proto_msgTypes[95]
+	mi := &file_cnspec_policy_proto_msgTypes[102]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -9107,7 +9938,7 @@ func (x *ReportAssetActivityStartedReq) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ReportAssetActivityStartedReq.ProtoReflect.Descriptor instead.
 func (*ReportAssetActivityStartedReq) Descriptor() ([]byte, []int) {
-	return file_cnspec_policy_proto_rawDescGZIP(), []int{95}
+	return file_cnspec_policy_proto_rawDescGZIP(), []int{102}
 }
 
 func (x *ReportAssetActivityStartedReq) GetSpaceMrn() string {
@@ -9162,7 +9993,7 @@ type ReportAssetActivityStartedResp struct {
 
 func (x *ReportAssetActivityStartedResp) Reset() {
 	*x = ReportAssetActivityStartedResp{}
-	mi := &file_cnspec_policy_proto_msgTypes[96]
+	mi := &file_cnspec_policy_proto_msgTypes[103]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -9174,7 +10005,7 @@ func (x *ReportAssetActivityStartedResp) String() string {
 func (*ReportAssetActivityStartedResp) ProtoMessage() {}
 
 func (x *ReportAssetActivityStartedResp) ProtoReflect() protoreflect.Message {
-	mi := &file_cnspec_policy_proto_msgTypes[96]
+	mi := &file_cnspec_policy_proto_msgTypes[103]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -9187,7 +10018,7 @@ func (x *ReportAssetActivityStartedResp) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ReportAssetActivityStartedResp.ProtoReflect.Descriptor instead.
 func (*ReportAssetActivityStartedResp) Descriptor() ([]byte, []int) {
-	return file_cnspec_policy_proto_rawDescGZIP(), []int{96}
+	return file_cnspec_policy_proto_rawDescGZIP(), []int{103}
 }
 
 func (x *ReportAssetActivityStartedResp) GetUpdated() int32 {
@@ -9207,7 +10038,7 @@ type GetUploadURLReq struct {
 
 func (x *GetUploadURLReq) Reset() {
 	*x = GetUploadURLReq{}
-	mi := &file_cnspec_policy_proto_msgTypes[97]
+	mi := &file_cnspec_policy_proto_msgTypes[104]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -9219,7 +10050,7 @@ func (x *GetUploadURLReq) String() string {
 func (*GetUploadURLReq) ProtoMessage() {}
 
 func (x *GetUploadURLReq) ProtoReflect() protoreflect.Message {
-	mi := &file_cnspec_policy_proto_msgTypes[97]
+	mi := &file_cnspec_policy_proto_msgTypes[104]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -9232,7 +10063,7 @@ func (x *GetUploadURLReq) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetUploadURLReq.ProtoReflect.Descriptor instead.
 func (*GetUploadURLReq) Descriptor() ([]byte, []int) {
-	return file_cnspec_policy_proto_rawDescGZIP(), []int{97}
+	return file_cnspec_policy_proto_rawDescGZIP(), []int{104}
 }
 
 func (x *GetUploadURLReq) GetKind() UploadURLKind {
@@ -9259,7 +10090,7 @@ type GetUploadURLResp struct {
 
 func (x *GetUploadURLResp) Reset() {
 	*x = GetUploadURLResp{}
-	mi := &file_cnspec_policy_proto_msgTypes[98]
+	mi := &file_cnspec_policy_proto_msgTypes[105]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -9271,7 +10102,7 @@ func (x *GetUploadURLResp) String() string {
 func (*GetUploadURLResp) ProtoMessage() {}
 
 func (x *GetUploadURLResp) ProtoReflect() protoreflect.Message {
-	mi := &file_cnspec_policy_proto_msgTypes[98]
+	mi := &file_cnspec_policy_proto_msgTypes[105]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -9284,7 +10115,7 @@ func (x *GetUploadURLResp) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetUploadURLResp.ProtoReflect.Descriptor instead.
 func (*GetUploadURLResp) Descriptor() ([]byte, []int) {
-	return file_cnspec_policy_proto_rawDescGZIP(), []int{98}
+	return file_cnspec_policy_proto_rawDescGZIP(), []int{105}
 }
 
 func (x *GetUploadURLResp) GetUploadSessionId() string {
@@ -9312,7 +10143,7 @@ type UploadURL struct {
 
 func (x *UploadURL) Reset() {
 	*x = UploadURL{}
-	mi := &file_cnspec_policy_proto_msgTypes[99]
+	mi := &file_cnspec_policy_proto_msgTypes[106]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -9324,7 +10155,7 @@ func (x *UploadURL) String() string {
 func (*UploadURL) ProtoMessage() {}
 
 func (x *UploadURL) ProtoReflect() protoreflect.Message {
-	mi := &file_cnspec_policy_proto_msgTypes[99]
+	mi := &file_cnspec_policy_proto_msgTypes[106]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -9337,7 +10168,7 @@ func (x *UploadURL) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use UploadURL.ProtoReflect.Descriptor instead.
 func (*UploadURL) Descriptor() ([]byte, []int) {
-	return file_cnspec_policy_proto_rawDescGZIP(), []int{99}
+	return file_cnspec_policy_proto_rawDescGZIP(), []int{106}
 }
 
 func (x *UploadURL) GetUrl() string {
@@ -9381,7 +10212,7 @@ type ReportUploadCompletedReq struct {
 
 func (x *ReportUploadCompletedReq) Reset() {
 	*x = ReportUploadCompletedReq{}
-	mi := &file_cnspec_policy_proto_msgTypes[100]
+	mi := &file_cnspec_policy_proto_msgTypes[107]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -9393,7 +10224,7 @@ func (x *ReportUploadCompletedReq) String() string {
 func (*ReportUploadCompletedReq) ProtoMessage() {}
 
 func (x *ReportUploadCompletedReq) ProtoReflect() protoreflect.Message {
-	mi := &file_cnspec_policy_proto_msgTypes[100]
+	mi := &file_cnspec_policy_proto_msgTypes[107]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -9406,7 +10237,7 @@ func (x *ReportUploadCompletedReq) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ReportUploadCompletedReq.ProtoReflect.Descriptor instead.
 func (*ReportUploadCompletedReq) Descriptor() ([]byte, []int) {
-	return file_cnspec_policy_proto_rawDescGZIP(), []int{100}
+	return file_cnspec_policy_proto_rawDescGZIP(), []int{107}
 }
 
 func (x *ReportUploadCompletedReq) GetUploadSessionId() string {
@@ -9437,6 +10268,224 @@ func (x *ReportUploadCompletedReq) GetUnchanged() bool {
 	return false
 }
 
+// GetUploadVulnResultReq names one bucket upload. Results sent with
+// StoreResults have no upload session and no stored vulnerability result.
+type GetUploadVulnResultReq struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// The upload session GetUploadURL handed out for the scan. Empty asks for
+	// the asset's latest stored result, whichever scan it came from; it answers
+	// PENDING only when nothing is stored for the asset yet.
+	UploadSessionId string `protobuf:"bytes,1,opt,name=upload_session_id,json=uploadSessionId,proto3" json:"upload_session_id,omitempty"`
+	// The asset MRN the upload was made for.
+	ScopeMrn string `protobuf:"bytes,2,opt,name=scope_mrn,json=scopeMrn,proto3" json:"scope_mrn,omitempty"`
+	// The asset's platform as the scan detected it. With it the server can
+	// answer UNSUPPORTED right away instead of PENDING until the upload is
+	// processed. Optional; without it an unsupported platform answers
+	// UNSUPPORTED once the upload is scored.
+	Platform      *inventory.Platform `protobuf:"bytes,3,opt,name=platform,proto3" json:"platform,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *GetUploadVulnResultReq) Reset() {
+	*x = GetUploadVulnResultReq{}
+	mi := &file_cnspec_policy_proto_msgTypes[108]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *GetUploadVulnResultReq) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*GetUploadVulnResultReq) ProtoMessage() {}
+
+func (x *GetUploadVulnResultReq) ProtoReflect() protoreflect.Message {
+	mi := &file_cnspec_policy_proto_msgTypes[108]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use GetUploadVulnResultReq.ProtoReflect.Descriptor instead.
+func (*GetUploadVulnResultReq) Descriptor() ([]byte, []int) {
+	return file_cnspec_policy_proto_rawDescGZIP(), []int{108}
+}
+
+func (x *GetUploadVulnResultReq) GetUploadSessionId() string {
+	if x != nil {
+		return x.UploadSessionId
+	}
+	return ""
+}
+
+func (x *GetUploadVulnResultReq) GetScopeMrn() string {
+	if x != nil {
+		return x.ScopeMrn
+	}
+	return ""
+}
+
+func (x *GetUploadVulnResultReq) GetPlatform() *inventory.Platform {
+	if x != nil {
+		return x.Platform
+	}
+	return nil
+}
+
+type GetUploadVulnResultResp struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	State VulnResultState        `protobuf:"varint,1,opt,name=state,proto3,enum=cnspec.policy.v1.VulnResultState" json:"state,omitempty"`
+	// Set when state is READY.
+	Report *mvd.VulnReport `protobuf:"bytes,2,opt,name=report,proto3" json:"report,omitempty"`
+	// Why the state is NOT_ASSESSED, FAILED, UNSUPPORTED or SUPERSEDED.
+	Message string `protobuf:"bytes,3,opt,name=message,proto3" json:"message,omitempty"`
+	// Set only with PENDING, when the server can estimate how long it will
+	// take to get to this upload. Unset means no estimate, not "soon". A
+	// client can stop waiting when the estimate is longer than it is willing
+	// to wait.
+	EstimatedWait *durationpb.Duration `protobuf:"bytes,4,opt,name=estimated_wait,json=estimatedWait,proto3" json:"estimated_wait,omitempty"`
+	// The upload this result belongs to.
+	UploadSessionId string `protobuf:"bytes,5,opt,name=upload_session_id,json=uploadSessionId,proto3" json:"upload_session_id,omitempty"`
+	unknownFields   protoimpl.UnknownFields
+	sizeCache       protoimpl.SizeCache
+}
+
+func (x *GetUploadVulnResultResp) Reset() {
+	*x = GetUploadVulnResultResp{}
+	mi := &file_cnspec_policy_proto_msgTypes[109]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *GetUploadVulnResultResp) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*GetUploadVulnResultResp) ProtoMessage() {}
+
+func (x *GetUploadVulnResultResp) ProtoReflect() protoreflect.Message {
+	mi := &file_cnspec_policy_proto_msgTypes[109]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use GetUploadVulnResultResp.ProtoReflect.Descriptor instead.
+func (*GetUploadVulnResultResp) Descriptor() ([]byte, []int) {
+	return file_cnspec_policy_proto_rawDescGZIP(), []int{109}
+}
+
+func (x *GetUploadVulnResultResp) GetState() VulnResultState {
+	if x != nil {
+		return x.State
+	}
+	return VulnResultState_VULN_RESULT_STATE_UNSPECIFIED
+}
+
+func (x *GetUploadVulnResultResp) GetReport() *mvd.VulnReport {
+	if x != nil {
+		return x.Report
+	}
+	return nil
+}
+
+func (x *GetUploadVulnResultResp) GetMessage() string {
+	if x != nil {
+		return x.Message
+	}
+	return ""
+}
+
+func (x *GetUploadVulnResultResp) GetEstimatedWait() *durationpb.Duration {
+	if x != nil {
+		return x.EstimatedWait
+	}
+	return nil
+}
+
+func (x *GetUploadVulnResultResp) GetUploadSessionId() string {
+	if x != nil {
+		return x.UploadSessionId
+	}
+	return ""
+}
+
+// VulnAssessment is what a scan learned about an asset's vulnerabilities,
+// beside the report itself. It exists so that "no data" is never shown as
+// "no findings".
+type VulnAssessment struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// PENDING here means the client stopped waiting.
+	State   VulnResultState `protobuf:"varint,1,opt,name=state,proto3,enum=cnspec.policy.v1.VulnResultState" json:"state,omitempty"`
+	Message string          `protobuf:"bytes,2,opt,name=message,proto3" json:"message,omitempty"`
+	// The server's last estimate of the remaining wait, when it gave one.
+	EstimatedWait *durationpb.Duration `protobuf:"bytes,3,opt,name=estimated_wait,json=estimatedWait,proto3" json:"estimated_wait,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *VulnAssessment) Reset() {
+	*x = VulnAssessment{}
+	mi := &file_cnspec_policy_proto_msgTypes[110]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *VulnAssessment) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*VulnAssessment) ProtoMessage() {}
+
+func (x *VulnAssessment) ProtoReflect() protoreflect.Message {
+	mi := &file_cnspec_policy_proto_msgTypes[110]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use VulnAssessment.ProtoReflect.Descriptor instead.
+func (*VulnAssessment) Descriptor() ([]byte, []int) {
+	return file_cnspec_policy_proto_rawDescGZIP(), []int{110}
+}
+
+func (x *VulnAssessment) GetState() VulnResultState {
+	if x != nil {
+		return x.State
+	}
+	return VulnResultState_VULN_RESULT_STATE_UNSPECIFIED
+}
+
+func (x *VulnAssessment) GetMessage() string {
+	if x != nil {
+		return x.Message
+	}
+	return ""
+}
+
+func (x *VulnAssessment) GetEstimatedWait() *durationpb.Duration {
+	if x != nil {
+		return x.EstimatedWait
+	}
+	return nil
+}
+
 type GetDownloadURLReq struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	Kind  DownloadKind           `protobuf:"varint,1,opt,name=kind,proto3,enum=cnspec.policy.v1.DownloadKind" json:"kind,omitempty"`
@@ -9448,7 +10497,7 @@ type GetDownloadURLReq struct {
 
 func (x *GetDownloadURLReq) Reset() {
 	*x = GetDownloadURLReq{}
-	mi := &file_cnspec_policy_proto_msgTypes[101]
+	mi := &file_cnspec_policy_proto_msgTypes[111]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -9460,7 +10509,7 @@ func (x *GetDownloadURLReq) String() string {
 func (*GetDownloadURLReq) ProtoMessage() {}
 
 func (x *GetDownloadURLReq) ProtoReflect() protoreflect.Message {
-	mi := &file_cnspec_policy_proto_msgTypes[101]
+	mi := &file_cnspec_policy_proto_msgTypes[111]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -9473,7 +10522,7 @@ func (x *GetDownloadURLReq) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetDownloadURLReq.ProtoReflect.Descriptor instead.
 func (*GetDownloadURLReq) Descriptor() ([]byte, []int) {
-	return file_cnspec_policy_proto_rawDescGZIP(), []int{101}
+	return file_cnspec_policy_proto_rawDescGZIP(), []int{111}
 }
 
 func (x *GetDownloadURLReq) GetKind() DownloadKind {
@@ -9514,7 +10563,7 @@ type GetDownloadURLResp struct {
 
 func (x *GetDownloadURLResp) Reset() {
 	*x = GetDownloadURLResp{}
-	mi := &file_cnspec_policy_proto_msgTypes[102]
+	mi := &file_cnspec_policy_proto_msgTypes[112]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -9526,7 +10575,7 @@ func (x *GetDownloadURLResp) String() string {
 func (*GetDownloadURLResp) ProtoMessage() {}
 
 func (x *GetDownloadURLResp) ProtoReflect() protoreflect.Message {
-	mi := &file_cnspec_policy_proto_msgTypes[102]
+	mi := &file_cnspec_policy_proto_msgTypes[112]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -9539,7 +10588,7 @@ func (x *GetDownloadURLResp) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetDownloadURLResp.ProtoReflect.Descriptor instead.
 func (*GetDownloadURLResp) Descriptor() ([]byte, []int) {
-	return file_cnspec_policy_proto_rawDescGZIP(), []int{102}
+	return file_cnspec_policy_proto_rawDescGZIP(), []int{112}
 }
 
 func (x *GetDownloadURLResp) GetDownloadUrl() *DownloadURL {
@@ -9568,7 +10617,7 @@ type DownloadURL struct {
 
 func (x *DownloadURL) Reset() {
 	*x = DownloadURL{}
-	mi := &file_cnspec_policy_proto_msgTypes[103]
+	mi := &file_cnspec_policy_proto_msgTypes[113]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -9580,7 +10629,7 @@ func (x *DownloadURL) String() string {
 func (*DownloadURL) ProtoMessage() {}
 
 func (x *DownloadURL) ProtoReflect() protoreflect.Message {
-	mi := &file_cnspec_policy_proto_msgTypes[103]
+	mi := &file_cnspec_policy_proto_msgTypes[113]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -9593,7 +10642,7 @@ func (x *DownloadURL) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DownloadURL.ProtoReflect.Descriptor instead.
 func (*DownloadURL) Descriptor() ([]byte, []int) {
-	return file_cnspec_policy_proto_rawDescGZIP(), []int{103}
+	return file_cnspec_policy_proto_rawDescGZIP(), []int{113}
 }
 
 func (x *DownloadURL) GetUrl() string {
@@ -9628,7 +10677,7 @@ type ScanStatistics struct {
 
 func (x *ScanStatistics) Reset() {
 	*x = ScanStatistics{}
-	mi := &file_cnspec_policy_proto_msgTypes[104]
+	mi := &file_cnspec_policy_proto_msgTypes[114]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -9640,7 +10689,7 @@ func (x *ScanStatistics) String() string {
 func (*ScanStatistics) ProtoMessage() {}
 
 func (x *ScanStatistics) ProtoReflect() protoreflect.Message {
-	mi := &file_cnspec_policy_proto_msgTypes[104]
+	mi := &file_cnspec_policy_proto_msgTypes[114]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -9653,7 +10702,7 @@ func (x *ScanStatistics) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ScanStatistics.ProtoReflect.Descriptor instead.
 func (*ScanStatistics) Descriptor() ([]byte, []int) {
-	return file_cnspec_policy_proto_rawDescGZIP(), []int{104}
+	return file_cnspec_policy_proto_rawDescGZIP(), []int{114}
 }
 
 func (x *ScanStatistics) GetMetrics() []*Metric {
@@ -9683,7 +10732,7 @@ type Metric struct {
 
 func (x *Metric) Reset() {
 	*x = Metric{}
-	mi := &file_cnspec_policy_proto_msgTypes[105]
+	mi := &file_cnspec_policy_proto_msgTypes[115]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -9695,7 +10744,7 @@ func (x *Metric) String() string {
 func (*Metric) ProtoMessage() {}
 
 func (x *Metric) ProtoReflect() protoreflect.Message {
-	mi := &file_cnspec_policy_proto_msgTypes[105]
+	mi := &file_cnspec_policy_proto_msgTypes[115]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -9708,7 +10757,7 @@ func (x *Metric) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Metric.ProtoReflect.Descriptor instead.
 func (*Metric) Descriptor() ([]byte, []int) {
-	return file_cnspec_policy_proto_rawDescGZIP(), []int{105}
+	return file_cnspec_policy_proto_rawDescGZIP(), []int{115}
 }
 
 func (x *Metric) GetName() string {
@@ -9806,7 +10855,7 @@ type EntityScoreReq struct {
 
 func (x *EntityScoreReq) Reset() {
 	*x = EntityScoreReq{}
-	mi := &file_cnspec_policy_proto_msgTypes[106]
+	mi := &file_cnspec_policy_proto_msgTypes[116]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -9818,7 +10867,7 @@ func (x *EntityScoreReq) String() string {
 func (*EntityScoreReq) ProtoMessage() {}
 
 func (x *EntityScoreReq) ProtoReflect() protoreflect.Message {
-	mi := &file_cnspec_policy_proto_msgTypes[106]
+	mi := &file_cnspec_policy_proto_msgTypes[116]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -9831,7 +10880,7 @@ func (x *EntityScoreReq) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use EntityScoreReq.ProtoReflect.Descriptor instead.
 func (*EntityScoreReq) Descriptor() ([]byte, []int) {
-	return file_cnspec_policy_proto_rawDescGZIP(), []int{106}
+	return file_cnspec_policy_proto_rawDescGZIP(), []int{116}
 }
 
 func (x *EntityScoreReq) GetEntityMrn() string {
@@ -9858,7 +10907,7 @@ type SynchronizeAssetsReq struct {
 
 func (x *SynchronizeAssetsReq) Reset() {
 	*x = SynchronizeAssetsReq{}
-	mi := &file_cnspec_policy_proto_msgTypes[107]
+	mi := &file_cnspec_policy_proto_msgTypes[117]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -9870,7 +10919,7 @@ func (x *SynchronizeAssetsReq) String() string {
 func (*SynchronizeAssetsReq) ProtoMessage() {}
 
 func (x *SynchronizeAssetsReq) ProtoReflect() protoreflect.Message {
-	mi := &file_cnspec_policy_proto_msgTypes[107]
+	mi := &file_cnspec_policy_proto_msgTypes[117]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -9883,7 +10932,7 @@ func (x *SynchronizeAssetsReq) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SynchronizeAssetsReq.ProtoReflect.Descriptor instead.
 func (*SynchronizeAssetsReq) Descriptor() ([]byte, []int) {
-	return file_cnspec_policy_proto_rawDescGZIP(), []int{107}
+	return file_cnspec_policy_proto_rawDescGZIP(), []int{117}
 }
 
 func (x *SynchronizeAssetsReq) GetSpaceMrn() string {
@@ -9901,19 +10950,28 @@ func (x *SynchronizeAssetsReq) GetList() []*inventory.Asset {
 }
 
 type SynchronizeAssetsRespAssetDetail struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	PlatformMrn   string                 `protobuf:"bytes,1,opt,name=platform_mrn,json=platformMrn,proto3" json:"platform_mrn,omitempty"`
-	AssetMrn      string                 `protobuf:"bytes,2,opt,name=asset_mrn,json=assetMrn,proto3" json:"asset_mrn,omitempty"`
-	Url           string                 `protobuf:"bytes,3,opt,name=url,proto3" json:"url,omitempty"`
-	ProjectId     string                 `protobuf:"bytes,4,opt,name=project_id,json=projectId,proto3" json:"project_id,omitempty"`
-	Annotations   map[string]string      `protobuf:"bytes,5,rep,name=annotations,proto3" json:"annotations,omitempty" protobuf_key:"bytes,1,opt,name=key" protobuf_val:"bytes,2,opt,name=value"`
+	state       protoimpl.MessageState `protogen:"open.v1"`
+	PlatformMrn string                 `protobuf:"bytes,1,opt,name=platform_mrn,json=platformMrn,proto3" json:"platform_mrn,omitempty"`
+	AssetMrn    string                 `protobuf:"bytes,2,opt,name=asset_mrn,json=assetMrn,proto3" json:"asset_mrn,omitempty"`
+	Url         string                 `protobuf:"bytes,3,opt,name=url,proto3" json:"url,omitempty"`
+	ProjectId   string                 `protobuf:"bytes,4,opt,name=project_id,json=projectId,proto3" json:"project_id,omitempty"`
+	Annotations map[string]string      `protobuf:"bytes,5,rep,name=annotations,proto3" json:"annotations,omitempty" protobuf_key:"bytes,1,opt,name=key" protobuf_val:"bytes,2,opt,name=value"`
+	// Annotations of this asset that the platform did not store, because the
+	// space does not allow that key or value. The scan continues without them.
+	RejectedAnnotations []*RejectedAnnotation `protobuf:"bytes,6,rep,name=rejected_annotations,json=rejectedAnnotations,proto3" json:"rejected_annotations,omitempty"`
+	// What the platform already knows about this asset's vulnerability result,
+	// before the scan. UNSUPPORTED: the asset's platform can never have a
+	// vulnerability report, so a scan does not ask GetUploadVulnResult after
+	// its upload. UNSPECIFIED: ask after the upload, as with a server that
+	// predates this field. No other state is set here.
+	VulnResult    VulnResultState `protobuf:"varint,7,opt,name=vuln_result,json=vulnResult,proto3,enum=cnspec.policy.v1.VulnResultState" json:"vuln_result,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
 
 func (x *SynchronizeAssetsRespAssetDetail) Reset() {
 	*x = SynchronizeAssetsRespAssetDetail{}
-	mi := &file_cnspec_policy_proto_msgTypes[108]
+	mi := &file_cnspec_policy_proto_msgTypes[118]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -9925,7 +10983,7 @@ func (x *SynchronizeAssetsRespAssetDetail) String() string {
 func (*SynchronizeAssetsRespAssetDetail) ProtoMessage() {}
 
 func (x *SynchronizeAssetsRespAssetDetail) ProtoReflect() protoreflect.Message {
-	mi := &file_cnspec_policy_proto_msgTypes[108]
+	mi := &file_cnspec_policy_proto_msgTypes[118]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -9938,7 +10996,7 @@ func (x *SynchronizeAssetsRespAssetDetail) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SynchronizeAssetsRespAssetDetail.ProtoReflect.Descriptor instead.
 func (*SynchronizeAssetsRespAssetDetail) Descriptor() ([]byte, []int) {
-	return file_cnspec_policy_proto_rawDescGZIP(), []int{108}
+	return file_cnspec_policy_proto_rawDescGZIP(), []int{118}
 }
 
 func (x *SynchronizeAssetsRespAssetDetail) GetPlatformMrn() string {
@@ -9976,6 +11034,83 @@ func (x *SynchronizeAssetsRespAssetDetail) GetAnnotations() map[string]string {
 	return nil
 }
 
+func (x *SynchronizeAssetsRespAssetDetail) GetRejectedAnnotations() []*RejectedAnnotation {
+	if x != nil {
+		return x.RejectedAnnotations
+	}
+	return nil
+}
+
+func (x *SynchronizeAssetsRespAssetDetail) GetVulnResult() VulnResultState {
+	if x != nil {
+		return x.VulnResult
+	}
+	return VulnResultState_VULN_RESULT_STATE_UNSPECIFIED
+}
+
+// An asset annotation that the platform refused. The key and value are the
+// ones the asset sent.
+type RejectedAnnotation struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	Key   string                 `protobuf:"bytes,1,opt,name=key,proto3" json:"key,omitempty"`
+	Value string                 `protobuf:"bytes,2,opt,name=value,proto3" json:"value,omitempty"`
+	// Why the platform refused it, written for the user.
+	Reason        string `protobuf:"bytes,3,opt,name=reason,proto3" json:"reason,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *RejectedAnnotation) Reset() {
+	*x = RejectedAnnotation{}
+	mi := &file_cnspec_policy_proto_msgTypes[119]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *RejectedAnnotation) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*RejectedAnnotation) ProtoMessage() {}
+
+func (x *RejectedAnnotation) ProtoReflect() protoreflect.Message {
+	mi := &file_cnspec_policy_proto_msgTypes[119]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use RejectedAnnotation.ProtoReflect.Descriptor instead.
+func (*RejectedAnnotation) Descriptor() ([]byte, []int) {
+	return file_cnspec_policy_proto_rawDescGZIP(), []int{119}
+}
+
+func (x *RejectedAnnotation) GetKey() string {
+	if x != nil {
+		return x.Key
+	}
+	return ""
+}
+
+func (x *RejectedAnnotation) GetValue() string {
+	if x != nil {
+		return x.Value
+	}
+	return ""
+}
+
+func (x *RejectedAnnotation) GetReason() string {
+	if x != nil {
+		return x.Reason
+	}
+	return ""
+}
+
 type SynchronizeAssetsResp struct {
 	state         protoimpl.MessageState                       `protogen:"open.v1"`
 	Details       map[string]*SynchronizeAssetsRespAssetDetail `protobuf:"bytes,1,rep,name=details,proto3" json:"details,omitempty" protobuf_key:"bytes,1,opt,name=key" protobuf_val:"bytes,2,opt,name=value"`
@@ -9985,7 +11120,7 @@ type SynchronizeAssetsResp struct {
 
 func (x *SynchronizeAssetsResp) Reset() {
 	*x = SynchronizeAssetsResp{}
-	mi := &file_cnspec_policy_proto_msgTypes[109]
+	mi := &file_cnspec_policy_proto_msgTypes[120]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -9997,7 +11132,7 @@ func (x *SynchronizeAssetsResp) String() string {
 func (*SynchronizeAssetsResp) ProtoMessage() {}
 
 func (x *SynchronizeAssetsResp) ProtoReflect() protoreflect.Message {
-	mi := &file_cnspec_policy_proto_msgTypes[109]
+	mi := &file_cnspec_policy_proto_msgTypes[120]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -10010,12 +11145,166 @@ func (x *SynchronizeAssetsResp) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SynchronizeAssetsResp.ProtoReflect.Descriptor instead.
 func (*SynchronizeAssetsResp) Descriptor() ([]byte, []int) {
-	return file_cnspec_policy_proto_rawDescGZIP(), []int{109}
+	return file_cnspec_policy_proto_rawDescGZIP(), []int{120}
 }
 
 func (x *SynchronizeAssetsResp) GetDetails() map[string]*SynchronizeAssetsRespAssetDetail {
 	if x != nil {
 		return x.Details
+	}
+	return nil
+}
+
+type ClaimAssetsReq struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// The space the scan reports into; claims are matched within it.
+	SpaceMrn string `protobuf:"bytes,1,opt,name=space_mrn,json=spaceMrn,proto3" json:"space_mrn,omitempty"`
+	// The discovered assets to ask about. Each entry is a minimal projection of
+	// the pre-connect asset (id, name, platform ids, claims, labels, annotations,
+	// managed_by, trace_id, category): it never carries connections or
+	// credentials. Verdict indices refer to positions in this list.
+	List          []*inventory.Asset `protobuf:"bytes,2,rep,name=list,proto3" json:"list,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ClaimAssetsReq) Reset() {
+	*x = ClaimAssetsReq{}
+	mi := &file_cnspec_policy_proto_msgTypes[121]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ClaimAssetsReq) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ClaimAssetsReq) ProtoMessage() {}
+
+func (x *ClaimAssetsReq) ProtoReflect() protoreflect.Message {
+	mi := &file_cnspec_policy_proto_msgTypes[121]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ClaimAssetsReq.ProtoReflect.Descriptor instead.
+func (*ClaimAssetsReq) Descriptor() ([]byte, []int) {
+	return file_cnspec_policy_proto_rawDescGZIP(), []int{121}
+}
+
+func (x *ClaimAssetsReq) GetSpaceMrn() string {
+	if x != nil {
+		return x.SpaceMrn
+	}
+	return ""
+}
+
+func (x *ClaimAssetsReq) GetList() []*inventory.Asset {
+	if x != nil {
+		return x.List
+	}
+	return nil
+}
+
+type ClaimAssetVerdict struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Position of the asset in ClaimAssetsReq.list.
+	Index         int32                    `protobuf:"varint,1,opt,name=index,proto3" json:"index,omitempty"`
+	Action        ClaimAssetVerdict_Action `protobuf:"varint,2,opt,name=action,proto3,enum=cnspec.policy.v1.ClaimAssetVerdict_Action" json:"action,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ClaimAssetVerdict) Reset() {
+	*x = ClaimAssetVerdict{}
+	mi := &file_cnspec_policy_proto_msgTypes[122]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ClaimAssetVerdict) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ClaimAssetVerdict) ProtoMessage() {}
+
+func (x *ClaimAssetVerdict) ProtoReflect() protoreflect.Message {
+	mi := &file_cnspec_policy_proto_msgTypes[122]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ClaimAssetVerdict.ProtoReflect.Descriptor instead.
+func (*ClaimAssetVerdict) Descriptor() ([]byte, []int) {
+	return file_cnspec_policy_proto_rawDescGZIP(), []int{122}
+}
+
+func (x *ClaimAssetVerdict) GetIndex() int32 {
+	if x != nil {
+		return x.Index
+	}
+	return 0
+}
+
+func (x *ClaimAssetVerdict) GetAction() ClaimAssetVerdict_Action {
+	if x != nil {
+		return x.Action
+	}
+	return ClaimAssetVerdict_SCAN
+}
+
+type ClaimAssetsResp struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Verdicts      []*ClaimAssetVerdict   `protobuf:"bytes,1,rep,name=verdicts,proto3" json:"verdicts,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ClaimAssetsResp) Reset() {
+	*x = ClaimAssetsResp{}
+	mi := &file_cnspec_policy_proto_msgTypes[123]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ClaimAssetsResp) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ClaimAssetsResp) ProtoMessage() {}
+
+func (x *ClaimAssetsResp) ProtoReflect() protoreflect.Message {
+	mi := &file_cnspec_policy_proto_msgTypes[123]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ClaimAssetsResp.ProtoReflect.Descriptor instead.
+func (*ClaimAssetsResp) Descriptor() ([]byte, []int) {
+	return file_cnspec_policy_proto_rawDescGZIP(), []int{123}
+}
+
+func (x *ClaimAssetsResp) GetVerdicts() []*ClaimAssetVerdict {
+	if x != nil {
+		return x.Verdicts
 	}
 	return nil
 }
@@ -10029,7 +11318,7 @@ type GetScanParametersReq struct {
 
 func (x *GetScanParametersReq) Reset() {
 	*x = GetScanParametersReq{}
-	mi := &file_cnspec_policy_proto_msgTypes[110]
+	mi := &file_cnspec_policy_proto_msgTypes[124]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -10041,7 +11330,7 @@ func (x *GetScanParametersReq) String() string {
 func (*GetScanParametersReq) ProtoMessage() {}
 
 func (x *GetScanParametersReq) ProtoReflect() protoreflect.Message {
-	mi := &file_cnspec_policy_proto_msgTypes[110]
+	mi := &file_cnspec_policy_proto_msgTypes[124]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -10054,7 +11343,7 @@ func (x *GetScanParametersReq) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetScanParametersReq.ProtoReflect.Descriptor instead.
 func (*GetScanParametersReq) Descriptor() ([]byte, []int) {
-	return file_cnspec_policy_proto_rawDescGZIP(), []int{110}
+	return file_cnspec_policy_proto_rawDescGZIP(), []int{124}
 }
 
 func (x *GetScanParametersReq) GetScopeMrn() string {
@@ -10073,13 +11362,16 @@ type ScanParameters struct {
 	// pointed at it without any client-side change. Zero (or unset) means the
 	// server sets no limit and the client decides on its own.
 	MaxParallelism int32 `protobuf:"varint,2,opt,name=max_parallelism,json=maxParallelism,proto3" json:"max_parallelism,omitempty"`
-	unknownFields  protoimpl.UnknownFields
-	sizeCache      protoimpl.SizeCache
+	// Server-driven gate for the client claim lane; zero value keeps the lane
+	// off.
+	ClaimAssetsEnabled bool `protobuf:"varint,3,opt,name=claim_assets_enabled,json=claimAssetsEnabled,proto3" json:"claim_assets_enabled,omitempty"`
+	unknownFields      protoimpl.UnknownFields
+	sizeCache          protoimpl.SizeCache
 }
 
 func (x *ScanParameters) Reset() {
 	*x = ScanParameters{}
-	mi := &file_cnspec_policy_proto_msgTypes[111]
+	mi := &file_cnspec_policy_proto_msgTypes[125]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -10091,7 +11383,7 @@ func (x *ScanParameters) String() string {
 func (*ScanParameters) ProtoMessage() {}
 
 func (x *ScanParameters) ProtoReflect() protoreflect.Message {
-	mi := &file_cnspec_policy_proto_msgTypes[111]
+	mi := &file_cnspec_policy_proto_msgTypes[125]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -10104,7 +11396,7 @@ func (x *ScanParameters) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ScanParameters.ProtoReflect.Descriptor instead.
 func (*ScanParameters) Descriptor() ([]byte, []int) {
-	return file_cnspec_policy_proto_rawDescGZIP(), []int{111}
+	return file_cnspec_policy_proto_rawDescGZIP(), []int{125}
 }
 
 func (x *ScanParameters) GetEnabledFeatures() []string {
@@ -10119,6 +11411,13 @@ func (x *ScanParameters) GetMaxParallelism() int32 {
 		return x.MaxParallelism
 	}
 	return 0
+}
+
+func (x *ScanParameters) GetClaimAssetsEnabled() bool {
+	if x != nil {
+		return x.ClaimAssetsEnabled
+	}
+	return false
 }
 
 type PurgeAssetsRequest struct {
@@ -10141,7 +11440,7 @@ type PurgeAssetsRequest struct {
 
 func (x *PurgeAssetsRequest) Reset() {
 	*x = PurgeAssetsRequest{}
-	mi := &file_cnspec_policy_proto_msgTypes[112]
+	mi := &file_cnspec_policy_proto_msgTypes[126]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -10153,7 +11452,7 @@ func (x *PurgeAssetsRequest) String() string {
 func (*PurgeAssetsRequest) ProtoMessage() {}
 
 func (x *PurgeAssetsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_cnspec_policy_proto_msgTypes[112]
+	mi := &file_cnspec_policy_proto_msgTypes[126]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -10166,7 +11465,7 @@ func (x *PurgeAssetsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use PurgeAssetsRequest.ProtoReflect.Descriptor instead.
 func (*PurgeAssetsRequest) Descriptor() ([]byte, []int) {
-	return file_cnspec_policy_proto_rawDescGZIP(), []int{112}
+	return file_cnspec_policy_proto_rawDescGZIP(), []int{126}
 }
 
 func (x *PurgeAssetsRequest) GetSpaceMrn() string {
@@ -10236,7 +11535,7 @@ type DateFilter struct {
 
 func (x *DateFilter) Reset() {
 	*x = DateFilter{}
-	mi := &file_cnspec_policy_proto_msgTypes[113]
+	mi := &file_cnspec_policy_proto_msgTypes[127]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -10248,7 +11547,7 @@ func (x *DateFilter) String() string {
 func (*DateFilter) ProtoMessage() {}
 
 func (x *DateFilter) ProtoReflect() protoreflect.Message {
-	mi := &file_cnspec_policy_proto_msgTypes[113]
+	mi := &file_cnspec_policy_proto_msgTypes[127]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -10261,7 +11560,7 @@ func (x *DateFilter) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DateFilter.ProtoReflect.Descriptor instead.
 func (*DateFilter) Descriptor() ([]byte, []int) {
-	return file_cnspec_policy_proto_rawDescGZIP(), []int{113}
+	return file_cnspec_policy_proto_rawDescGZIP(), []int{127}
 }
 
 func (x *DateFilter) GetTimestamp() string {
@@ -10295,7 +11594,7 @@ type PurgeAssetsConfirmation struct {
 
 func (x *PurgeAssetsConfirmation) Reset() {
 	*x = PurgeAssetsConfirmation{}
-	mi := &file_cnspec_policy_proto_msgTypes[114]
+	mi := &file_cnspec_policy_proto_msgTypes[128]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -10307,7 +11606,7 @@ func (x *PurgeAssetsConfirmation) String() string {
 func (*PurgeAssetsConfirmation) ProtoMessage() {}
 
 func (x *PurgeAssetsConfirmation) ProtoReflect() protoreflect.Message {
-	mi := &file_cnspec_policy_proto_msgTypes[114]
+	mi := &file_cnspec_policy_proto_msgTypes[128]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -10320,7 +11619,7 @@ func (x *PurgeAssetsConfirmation) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use PurgeAssetsConfirmation.ProtoReflect.Descriptor instead.
 func (*PurgeAssetsConfirmation) Descriptor() ([]byte, []int) {
-	return file_cnspec_policy_proto_rawDescGZIP(), []int{114}
+	return file_cnspec_policy_proto_rawDescGZIP(), []int{128}
 }
 
 func (x *PurgeAssetsConfirmation) GetAssetMrns() []string {
@@ -10351,7 +11650,7 @@ type RefreshAssetScoresRequest struct {
 
 func (x *RefreshAssetScoresRequest) Reset() {
 	*x = RefreshAssetScoresRequest{}
-	mi := &file_cnspec_policy_proto_msgTypes[115]
+	mi := &file_cnspec_policy_proto_msgTypes[129]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -10363,7 +11662,7 @@ func (x *RefreshAssetScoresRequest) String() string {
 func (*RefreshAssetScoresRequest) ProtoMessage() {}
 
 func (x *RefreshAssetScoresRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_cnspec_policy_proto_msgTypes[115]
+	mi := &file_cnspec_policy_proto_msgTypes[129]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -10376,7 +11675,7 @@ func (x *RefreshAssetScoresRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RefreshAssetScoresRequest.ProtoReflect.Descriptor instead.
 func (*RefreshAssetScoresRequest) Descriptor() ([]byte, []int) {
-	return file_cnspec_policy_proto_rawDescGZIP(), []int{115}
+	return file_cnspec_policy_proto_rawDescGZIP(), []int{129}
 }
 
 func (x *RefreshAssetScoresRequest) GetScopeMrn() string {
@@ -10431,7 +11730,7 @@ type RefreshAssetScoresResponse struct {
 
 func (x *RefreshAssetScoresResponse) Reset() {
 	*x = RefreshAssetScoresResponse{}
-	mi := &file_cnspec_policy_proto_msgTypes[116]
+	mi := &file_cnspec_policy_proto_msgTypes[130]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -10443,7 +11742,7 @@ func (x *RefreshAssetScoresResponse) String() string {
 func (*RefreshAssetScoresResponse) ProtoMessage() {}
 
 func (x *RefreshAssetScoresResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_cnspec_policy_proto_msgTypes[116]
+	mi := &file_cnspec_policy_proto_msgTypes[130]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -10456,7 +11755,7 @@ func (x *RefreshAssetScoresResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RefreshAssetScoresResponse.ProtoReflect.Descriptor instead.
 func (*RefreshAssetScoresResponse) Descriptor() ([]byte, []int) {
-	return file_cnspec_policy_proto_rawDescGZIP(), []int{116}
+	return file_cnspec_policy_proto_rawDescGZIP(), []int{130}
 }
 
 func (x *RefreshAssetScoresResponse) GetRefreshed() []*AssetRefreshResult {
@@ -10483,7 +11782,7 @@ type AssetRefreshResult struct {
 
 func (x *AssetRefreshResult) Reset() {
 	*x = AssetRefreshResult{}
-	mi := &file_cnspec_policy_proto_msgTypes[117]
+	mi := &file_cnspec_policy_proto_msgTypes[131]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -10495,7 +11794,7 @@ func (x *AssetRefreshResult) String() string {
 func (*AssetRefreshResult) ProtoMessage() {}
 
 func (x *AssetRefreshResult) ProtoReflect() protoreflect.Message {
-	mi := &file_cnspec_policy_proto_msgTypes[117]
+	mi := &file_cnspec_policy_proto_msgTypes[131]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -10508,7 +11807,7 @@ func (x *AssetRefreshResult) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AssetRefreshResult.ProtoReflect.Descriptor instead.
 func (*AssetRefreshResult) Descriptor() ([]byte, []int) {
-	return file_cnspec_policy_proto_rawDescGZIP(), []int{117}
+	return file_cnspec_policy_proto_rawDescGZIP(), []int{131}
 }
 
 func (x *AssetRefreshResult) GetAssetMrn() string {
@@ -10536,7 +11835,7 @@ type Sources struct {
 
 func (x *Sources) Reset() {
 	*x = Sources{}
-	mi := &file_cnspec_policy_proto_msgTypes[118]
+	mi := &file_cnspec_policy_proto_msgTypes[132]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -10548,7 +11847,7 @@ func (x *Sources) String() string {
 func (*Sources) ProtoMessage() {}
 
 func (x *Sources) ProtoReflect() protoreflect.Message {
-	mi := &file_cnspec_policy_proto_msgTypes[118]
+	mi := &file_cnspec_policy_proto_msgTypes[132]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -10561,7 +11860,7 @@ func (x *Sources) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Sources.ProtoReflect.Descriptor instead.
 func (*Sources) Descriptor() ([]byte, []int) {
-	return file_cnspec_policy_proto_rawDescGZIP(), []int{118}
+	return file_cnspec_policy_proto_rawDescGZIP(), []int{132}
 }
 
 func (x *Sources) GetItems() []*Source {
@@ -10594,7 +11893,7 @@ type Source struct {
 
 func (x *Source) Reset() {
 	*x = Source{}
-	mi := &file_cnspec_policy_proto_msgTypes[119]
+	mi := &file_cnspec_policy_proto_msgTypes[133]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -10606,7 +11905,7 @@ func (x *Source) String() string {
 func (*Source) ProtoMessage() {}
 
 func (x *Source) ProtoReflect() protoreflect.Message {
-	mi := &file_cnspec_policy_proto_msgTypes[119]
+	mi := &file_cnspec_policy_proto_msgTypes[133]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -10619,7 +11918,7 @@ func (x *Source) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Source.ProtoReflect.Descriptor instead.
 func (*Source) Descriptor() ([]byte, []int) {
-	return file_cnspec_policy_proto_rawDescGZIP(), []int{119}
+	return file_cnspec_policy_proto_rawDescGZIP(), []int{133}
 }
 
 func (x *Source) GetName() string {
@@ -10675,7 +11974,7 @@ var File_cnspec_policy_proto protoreflect.FileDescriptor
 
 const file_cnspec_policy_proto_rawDesc = "" +
 	"\n" +
-	"\x13cnspec_policy.proto\x12\x10cnspec.policy.v1\x1a\x19google/protobuf/any.proto\x1a\x1fgoogle/protobuf/timestamp.proto\x1a\rllx/llx.proto\x1a7providers-sdk/v1/recording/mql_resources_explorer.proto\x1a*providers-sdk/v1/inventory/inventory.proto\x1a'providers-sdk/v1/upstream/mvd/mvd.proto\"#\n" +
+	"\x13cnspec_policy.proto\x12\x10cnspec.policy.v1\x1a\x19google/protobuf/any.proto\x1a\x1egoogle/protobuf/duration.proto\x1a\x1fgoogle/protobuf/timestamp.proto\x1a\rllx/llx.proto\x1a7providers-sdk/v1/recording/mql_resources_explorer.proto\x1a*providers-sdk/v1/inventory/inventory.proto\x1a'providers-sdk/v1/upstream/mvd/mvd.proto\"#\n" +
 	"\vImpactValue\x12\x14\n" +
 	"\x05value\x18\x01 \x01(\x05R\x05value\"\xc2\x01\n" +
 	"\x06Impact\x123\n" +
@@ -10707,9 +12006,15 @@ const file_cnspec_policy_proto_rawDesc = "" +
 	"\x04tags\x18\x16 \x03(\v2$.cnspec.policy.v1.TypedDoc.TagsEntryR\x04tags\x1a7\n" +
 	"\tTagsEntry\x12\x10\n" +
 	"\x03key\x18\x01 \x01(\tR\x03key\x12\x14\n" +
-	"\x05value\x18\x02 \x01(\tR\x05value:\x028\x01\"?\n" +
+	"\x05value\x18\x02 \x01(\tR\x05value:\x028\x01\"~\n" +
 	"\vRemediation\x120\n" +
-	"\x05items\x18\x01 \x03(\v2\x1a.cnspec.policy.v1.TypedDocR\x05items\"\xae\x01\n" +
+	"\x05items\x18\x01 \x03(\v2\x1a.cnspec.policy.v1.TypedDocR\x05items\x12=\n" +
+	"\asecrets\x18\x02 \x03(\v2#.cnspec.policy.v1.RemediationSecretR\asecrets\"o\n" +
+	"\x11RemediationSecret\x12\x12\n" +
+	"\x04name\x18\x01 \x01(\tR\x04name\x12\x16\n" +
+	"\x06format\x18\x02 \x01(\tR\x06format\x12\x1a\n" +
+	"\bquestion\x18\x03 \x01(\tR\bquestion\x12\x12\n" +
+	"\x04help\x18\x04 \x01(\tR\x04help\"\xae\x01\n" +
 	"\n" +
 	"MqueryDocs\x12\x12\n" +
 	"\x04desc\x18\x01 \x01(\tR\x04desc\x12\x14\n" +
@@ -10721,7 +12026,7 @@ const file_cnspec_policy_proto_rawDesc = "" +
 	"\n" +
 	"ItemsEntry\x12\x10\n" +
 	"\x03key\x18\x01 \x01(\tR\x03key\x12.\n" +
-	"\x05value\x18\x02 \x01(\v2\x18.cnspec.policy.v1.MqueryR\x05value:\x028\x01\"\xfc\x01\n" +
+	"\x05value\x18\x02 \x01(\v2\x18.cnspec.policy.v1.MqueryR\x05value:\x028\x01\"\xd4\x02\n" +
 	"\bProperty\x12\x10\n" +
 	"\x03mql\x18\x01 \x01(\tR\x03mql\x12\x17\n" +
 	"\acode_id\x18\x02 \x01(\tR\x06codeId\x12\x1a\n" +
@@ -10732,7 +12037,36 @@ const file_cnspec_policy_proto_rawDesc = "" +
 	"\acontext\x18\a \x01(\tR\acontext\x12-\n" +
 	"\x03for\x18\b \x03(\v2\x1b.cnspec.policy.v1.ObjectRefR\x03for\x12\x14\n" +
 	"\x05title\x18\x14 \x01(\tR\x05title\x12\x12\n" +
-	"\x04desc\x18# \x01(\tR\x04desc\"\xe1\x05\n" +
+	"\x04desc\x18# \x01(\tR\x04desc\x128\n" +
+	"\x06prompt\x18$ \x01(\v2 .cnspec.policy.v1.PropertyPromptR\x06prompt\x12\x1c\n" +
+	"\tproviders\x18% \x03(\tR\tproviders\"\x9e\x02\n" +
+	"\x0ePropertyPrompt\x12\x1a\n" +
+	"\bquestion\x18\x01 \x01(\tR\bquestion\x12\x12\n" +
+	"\x04help\x18\x02 \x01(\tR\x04help\x122\n" +
+	"\x04kind\x18\x03 \x01(\x0e2\x1e.cnspec.policy.v1.PropertyKindR\x04kind\x12\x1a\n" +
+	"\brequired\x18\x04 \x01(\bR\brequired\x12D\n" +
+	"\n" +
+	"validation\x18\x05 \x01(\v2$.cnspec.policy.v1.PropertyValidationR\n" +
+	"validation\x12F\n" +
+	"\vsuggestions\x18\x06 \x03(\v2$.cnspec.policy.v1.PropertySuggestionR\vsuggestions\"\xac\x02\n" +
+	"\x12PropertyValidation\x12\x18\n" +
+	"\apattern\x18\x01 \x01(\tR\apattern\x12!\n" +
+	"\fitem_pattern\x18\x02 \x01(\tR\vitemPattern\x12\x1d\n" +
+	"\n" +
+	"min_length\x18\x03 \x01(\rR\tminLength\x12\x1d\n" +
+	"\n" +
+	"max_length\x18\x04 \x01(\rR\tmaxLength\x12\x1b\n" +
+	"\tmin_items\x18\x05 \x01(\rR\bminItems\x12\x1b\n" +
+	"\tmax_items\x18\x06 \x01(\rR\bmaxItems\x12\x1b\n" +
+	"\tmax_lines\x18\a \x01(\rR\bmaxLines\x12\x16\n" +
+	"\x06values\x18\b \x03(\tR\x06values\x12\x16\n" +
+	"\x06forbid\x18\t \x03(\tR\x06forbid\x12\x14\n" +
+	"\x05under\x18\n" +
+	" \x03(\tR\x05under\"b\n" +
+	"\x12PropertySuggestion\x12\x14\n" +
+	"\x05value\x18\x01 \x03(\tR\x05value\x12\x14\n" +
+	"\x05label\x18\x02 \x01(\tR\x05label\x12 \n" +
+	"\vrecommended\x18\x03 \x01(\bR\vrecommended\"\xff\x05\n" +
 	"\x06Mquery\x12\x14\n" +
 	"\x05query\x18( \x01(\tR\x05query\x12/\n" +
 	"\x04refs\x18\x16 \x03(\v2\x1b.cnspec.policy.v1.MqueryRefR\x04refs\x12\x10\n" +
@@ -10752,7 +12086,8 @@ const file_cnspec_policy_proto_rawDesc = "" +
 	"\x05props\x18& \x03(\v2\x1a.cnspec.policy.v1.PropertyR\x05props\x127\n" +
 	"\bvariants\x18' \x03(\v2\x1b.cnspec.policy.v1.ObjectRefR\bvariants\x120\n" +
 	"\x06action\x18) \x01(\x0e2\x18.cnspec.policy.v1.ActionR\x06action\x12\x1b\n" +
-	"\x06strict\x18* \x01(\bH\x00R\x06strict\x88\x01\x01\x1a7\n" +
+	"\x06strict\x18* \x01(\bH\x00R\x06strict\x88\x01\x01\x12\x1c\n" +
+	"\tproviders\x18+ \x03(\tR\tproviders\x1a7\n" +
 	"\tTagsEntry\x12\x10\n" +
 	"\x03key\x18\x01 \x01(\tR\x03key\x12\x14\n" +
 	"\x05value\x18\x02 \x01(\tR\x05value:\x028\x01B\t\n" +
@@ -10954,7 +12289,7 @@ const file_cnspec_policy_proto_rawDesc = "" +
 	"\x04name\x18\x01 \x01(\tR\x04name\"@\n" +
 	"\rRiskMagnitude\x12\x14\n" +
 	"\x05value\x18\x01 \x01(\x02R\x05value\x12\x19\n" +
-	"\bis_toxic\x18\x02 \x01(\bR\aisToxic\"\xe3\x06\n" +
+	"\bis_toxic\x18\x02 \x01(\bR\aisToxic\"\x8e\a\n" +
 	"\n" +
 	"RiskFactor\x12\x10\n" +
 	"\x03mrn\x18\x01 \x01(\tR\x03mrn\x12\x10\n" +
@@ -10968,7 +12303,8 @@ const file_cnspec_policy_proto_rawDesc = "" +
 	"\x05scope\x18F \x01(\x0e2\x1b.cnspec.policy.v1.ScopeTypeR\x05scope\x128\n" +
 	"\x18deprecated_v11_magnitude\x18G \x01(\x02R\x16deprecatedV11Magnitude\x12;\n" +
 	"\x1adeprecated_v11_is_absolute\x18H \x01(\bR\x17deprecatedV11IsAbsolute\x12=\n" +
-	"\tmagnitude\x18L \x01(\v2\x1f.cnspec.policy.v1.RiskMagnitudeR\tmagnitude\x12>\n" +
+	"\tmagnitude\x18L \x01(\v2\x1f.cnspec.policy.v1.RiskMagnitudeR\tmagnitude\x12)\n" +
+	"\x10detection_window\x18P \x01(\tR\x0fdetectionWindow\x12>\n" +
 	"\bsoftware\x18I \x03(\v2\".cnspec.policy.v1.SoftwareSelectorR\bsoftware\x12@\n" +
 	"\tresources\x18J \x03(\v2\".cnspec.policy.v1.ResourceSelectorR\tresources\x12\x1c\n" +
 	"\tindicator\x18K \x01(\tR\tindicator\x120\n" +
@@ -11097,7 +12433,7 @@ const file_cnspec_policy_proto_rawDesc = "" +
 	"\aqueries\x18\x02 \x03(\v2+.cnspec.policy.v1.ExecutionJob.QueriesEntryR\aqueries\x1a\\\n" +
 	"\fQueriesEntry\x12\x10\n" +
 	"\x03key\x18\x01 \x01(\tR\x03key\x126\n" +
-	"\x05value\x18\x02 \x01(\v2 .cnspec.policy.v1.ExecutionQueryR\x05value:\x028\x01\"\x9c\x02\n" +
+	"\x05value\x18\x02 \x01(\v2 .cnspec.policy.v1.ExecutionQueryR\x05value:\x028\x01\"\xdf\x02\n" +
 	"\x0eExecutionQuery\x12\x14\n" +
 	"\x05query\x18\x01 \x01(\tR\x05query\x12\x1a\n" +
 	"\bchecksum\x18\x02 \x01(\tR\bchecksum\x12P\n" +
@@ -11107,7 +12443,9 @@ const file_cnspec_policy_proto_rawDesc = "" +
 	"\n" +
 	"datapoints\x18\x04 \x03(\tR\n" +
 	"datapoints\x12'\n" +
-	"\x04code\x18\x05 \x01(\v2\x13.mql.llx.CodeBundleR\x04code\x1a=\n" +
+	"\x04code\x18\x05 \x01(\v2\x13.mql.llx.CodeBundleR\x04code\x12#\n" +
+	"\rcompile_error\x18\x06 \x01(\tR\fcompileError\x12\x1c\n" +
+	"\tproviders\x18\a \x03(\tR\tproviders\x1a=\n" +
 	"\x0fPropertiesEntry\x12\x10\n" +
 	"\x03key\x18\x01 \x01(\tR\x03key\x12\x14\n" +
 	"\x05value\x18\x02 \x01(\tR\x05value:\x028\x01\"\xfb\b\n" +
@@ -11212,8 +12550,7 @@ const file_cnspec_policy_proto_rawDesc = "" +
 	"\x03key\x18\x01 \x01(\tR\x03key\x12,\n" +
 	"\x05value\x18\x02 \x01(\v2\x16.cnspec.policy.v1.CvssR\x05value:\x028\x01\"=\n" +
 	"\aReports\x122\n" +
-	"\areports\x18\x01 \x03(\v2\x18.cnspec.policy.v1.ReportR\areports\"\x95\n" +
-	"\n" +
+	"\areports\x18\x01 \x03(\v2\x18.cnspec.policy.v1.ReportR\areports\"\xdf\v\n" +
 	"\x10ReportCollection\x12F\n" +
 	"\x06assets\x18\x01 \x03(\v2..cnspec.policy.v1.ReportCollection.AssetsEntryR\x06assets\x120\n" +
 	"\x06bundle\x18\x02 \x01(\v2\x18.cnspec.policy.v1.BundleR\x06bundle\x12I\n" +
@@ -11222,7 +12559,8 @@ const file_cnspec_policy_proto_rawDesc = "" +
 	"\x11resolved_policies\x18\x05 \x03(\v28.cnspec.policy.v1.ReportCollection.ResolvedPoliciesEntryR\x10resolvedPolicies\x12V\n" +
 	"\fvuln_reports\x18\x06 \x03(\v23.cnspec.policy.v1.ReportCollection.VulnReportsEntryR\vvulnReports\x12Y\n" +
 	"\rerror_details\x18\a \x03(\v24.cnspec.policy.v1.ReportCollection.ErrorDetailsEntryR\ferrorDetails\x12k\n" +
-	"\x13exception_decisions\x18\b \x03(\v2:.cnspec.policy.v1.ReportCollection.ExceptionDecisionsEntryR\x12exceptionDecisions\x1aV\n" +
+	"\x13exception_decisions\x18\b \x03(\v2:.cnspec.policy.v1.ReportCollection.ExceptionDecisionsEntryR\x12exceptionDecisions\x12b\n" +
+	"\x10vuln_assessments\x18\t \x03(\v27.cnspec.policy.v1.ReportCollection.VulnAssessmentsEntryR\x0fvulnAssessments\x1aV\n" +
 	"\vAssetsEntry\x12\x10\n" +
 	"\x03key\x18\x01 \x01(\tR\x03key\x121\n" +
 	"\x05value\x18\x02 \x01(\v2\x1b.cnquery.providers.v1.AssetR\x05value:\x028\x01\x1aT\n" +
@@ -11243,7 +12581,10 @@ const file_cnspec_policy_proto_rawDesc = "" +
 	"\x05value\x18\x02 \x01(\v2\x14.mql.llx.ErrorDetailR\x05value:\x028\x01\x1ak\n" +
 	"\x17ExceptionDecisionsEntry\x12\x10\n" +
 	"\x03key\x18\x01 \x01(\tR\x03key\x12:\n" +
-	"\x05value\x18\x02 \x01(\v2$.cnspec.policy.v1.ExceptionDecisionsR\x05value:\x028\x01\"\xc3\x01\n" +
+	"\x05value\x18\x02 \x01(\v2$.cnspec.policy.v1.ExceptionDecisionsR\x05value:\x028\x01\x1ad\n" +
+	"\x14VulnAssessmentsEntry\x12\x10\n" +
+	"\x03key\x18\x01 \x01(\tR\x03key\x126\n" +
+	"\x05value\x18\x02 \x01(\v2 .cnspec.policy.v1.VulnAssessmentR\x05value:\x028\x01\"\xc3\x01\n" +
 	"\x0fFrameworkReport\x12\x1f\n" +
 	"\vscoring_mrn\x18\x01 \x01(\tR\n" +
 	"scoringMrn\x12\x1d\n" +
@@ -11386,7 +12727,16 @@ const file_cnspec_policy_proto_rawDesc = "" +
 	"\x03Mrn\x12\x10\n" +
 	"\x03mrn\x18\x01 \x01(\tR\x03mrn\":\n" +
 	"\bMqueries\x12.\n" +
-	"\x05items\x18\x02 \x03(\v2\x18.cnspec.policy.v1.MqueryR\x05items\":\n" +
+	"\x05items\x18\x02 \x03(\v2\x18.cnspec.policy.v1.MqueryR\x05items\")\n" +
+	"\x15GetPolicyFiltersV2Req\x12\x10\n" +
+	"\x03mrn\x18\x01 \x01(\tR\x03mrn\"\x9a\x01\n" +
+	"\x16GetPolicyFiltersV2Resp\x122\n" +
+	"\afilters\x18\x02 \x03(\v2\x18.cnspec.policy.v1.MqueryR\afilters\x12F\n" +
+	"\fdependencies\x18\x03 \x03(\v2\".cnspec.policy.v1.FilterDependencyR\fdependenciesJ\x04\b\x01\x10\x02\"J\n" +
+	"\x10FilterDependency\x12\x17\n" +
+	"\acode_id\x18\x01 \x01(\tR\x06codeId\x12\x1d\n" +
+	"\n" +
+	"depends_on\x18\x02 \x03(\tR\tdependsOn\":\n" +
 	"\aListReq\x12\x1b\n" +
 	"\towner_mrn\x18\x01 \x01(\tR\bownerMrn\x12\x12\n" +
 	"\x04name\x18\x02 \x01(\tR\x04name\"\x90\x01\n" +
@@ -11519,7 +12869,21 @@ const file_cnspec_policy_proto_rawDesc = "" +
 	"\x11upload_session_id\x18\x01 \x01(\tR\x0fuploadSessionId\x12\x1b\n" +
 	"\tscope_mrn\x18\x02 \x01(\tR\bscopeMrn\x12.\n" +
 	"\adetails\x18\x03 \x01(\v2\x14.google.protobuf.AnyR\adetails\x12\x1c\n" +
-	"\tunchanged\x18\x04 \x01(\bR\tunchanged\"d\n" +
+	"\tunchanged\x18\x04 \x01(\bR\tunchanged\"\x9d\x01\n" +
+	"\x16GetUploadVulnResultReq\x12*\n" +
+	"\x11upload_session_id\x18\x01 \x01(\tR\x0fuploadSessionId\x12\x1b\n" +
+	"\tscope_mrn\x18\x02 \x01(\tR\bscopeMrn\x12:\n" +
+	"\bplatform\x18\x03 \x01(\v2\x1e.cnquery.providers.v1.PlatformR\bplatform\"\x8d\x02\n" +
+	"\x17GetUploadVulnResultResp\x127\n" +
+	"\x05state\x18\x01 \x01(\x0e2!.cnspec.policy.v1.VulnResultStateR\x05state\x121\n" +
+	"\x06report\x18\x02 \x01(\v2\x19.mondoo.mvd.v1.VulnReportR\x06report\x12\x18\n" +
+	"\amessage\x18\x03 \x01(\tR\amessage\x12@\n" +
+	"\x0eestimated_wait\x18\x04 \x01(\v2\x19.google.protobuf.DurationR\restimatedWait\x12*\n" +
+	"\x11upload_session_id\x18\x05 \x01(\tR\x0fuploadSessionId\"\xa5\x01\n" +
+	"\x0eVulnAssessment\x127\n" +
+	"\x05state\x18\x01 \x01(\x0e2!.cnspec.policy.v1.VulnResultStateR\x05state\x12\x18\n" +
+	"\amessage\x18\x02 \x01(\tR\amessage\x12@\n" +
+	"\x0eestimated_wait\x18\x03 \x01(\v2\x19.google.protobuf.DurationR\restimatedWait\"d\n" +
 	"\x11GetDownloadURLReq\x122\n" +
 	"\x04kind\x18\x01 \x01(\x0e2\x1e.cnspec.policy.v1.DownloadKindR\x04kind\x12\x1b\n" +
 	"\tscope_mrn\x18\x02 \x01(\tR\bscopeMrn\"x\n" +
@@ -11551,27 +12915,46 @@ const file_cnspec_policy_proto_rawDesc = "" +
 	"\tscore_mrn\x18\x02 \x01(\tR\bscoreMrn\"d\n" +
 	"\x14SynchronizeAssetsReq\x12\x1b\n" +
 	"\tspace_mrn\x18\x01 \x01(\tR\bspaceMrn\x12/\n" +
-	"\x04list\x18\x02 \x03(\v2\x1b.cnquery.providers.v1.AssetR\x04list\"\xba\x02\n" +
+	"\x04list\x18\x02 \x03(\v2\x1b.cnquery.providers.v1.AssetR\x04list\"\xd7\x03\n" +
 	" SynchronizeAssetsRespAssetDetail\x12!\n" +
 	"\fplatform_mrn\x18\x01 \x01(\tR\vplatformMrn\x12\x1b\n" +
 	"\tasset_mrn\x18\x02 \x01(\tR\bassetMrn\x12\x10\n" +
 	"\x03url\x18\x03 \x01(\tR\x03url\x12\x1d\n" +
 	"\n" +
 	"project_id\x18\x04 \x01(\tR\tprojectId\x12e\n" +
-	"\vannotations\x18\x05 \x03(\v2C.cnspec.policy.v1.SynchronizeAssetsRespAssetDetail.AnnotationsEntryR\vannotations\x1a>\n" +
+	"\vannotations\x18\x05 \x03(\v2C.cnspec.policy.v1.SynchronizeAssetsRespAssetDetail.AnnotationsEntryR\vannotations\x12W\n" +
+	"\x14rejected_annotations\x18\x06 \x03(\v2$.cnspec.policy.v1.RejectedAnnotationR\x13rejectedAnnotations\x12B\n" +
+	"\vvuln_result\x18\a \x01(\x0e2!.cnspec.policy.v1.VulnResultStateR\n" +
+	"vulnResult\x1a>\n" +
 	"\x10AnnotationsEntry\x12\x10\n" +
 	"\x03key\x18\x01 \x01(\tR\x03key\x12\x14\n" +
-	"\x05value\x18\x02 \x01(\tR\x05value:\x028\x01\"\xd7\x01\n" +
+	"\x05value\x18\x02 \x01(\tR\x05value:\x028\x01\"T\n" +
+	"\x12RejectedAnnotation\x12\x10\n" +
+	"\x03key\x18\x01 \x01(\tR\x03key\x12\x14\n" +
+	"\x05value\x18\x02 \x01(\tR\x05value\x12\x16\n" +
+	"\x06reason\x18\x03 \x01(\tR\x06reason\"\xd7\x01\n" +
 	"\x15SynchronizeAssetsResp\x12N\n" +
 	"\adetails\x18\x01 \x03(\v24.cnspec.policy.v1.SynchronizeAssetsResp.DetailsEntryR\adetails\x1an\n" +
 	"\fDetailsEntry\x12\x10\n" +
 	"\x03key\x18\x01 \x01(\tR\x03key\x12H\n" +
-	"\x05value\x18\x02 \x01(\v22.cnspec.policy.v1.SynchronizeAssetsRespAssetDetailR\x05value:\x028\x01\"3\n" +
+	"\x05value\x18\x02 \x01(\v22.cnspec.policy.v1.SynchronizeAssetsRespAssetDetailR\x05value:\x028\x01\"^\n" +
+	"\x0eClaimAssetsReq\x12\x1b\n" +
+	"\tspace_mrn\x18\x01 \x01(\tR\bspaceMrn\x12/\n" +
+	"\x04list\x18\x02 \x03(\v2\x1b.cnquery.providers.v1.AssetR\x04list\"\x8e\x01\n" +
+	"\x11ClaimAssetVerdict\x12\x14\n" +
+	"\x05index\x18\x01 \x01(\x05R\x05index\x12B\n" +
+	"\x06action\x18\x02 \x01(\x0e2*.cnspec.policy.v1.ClaimAssetVerdict.ActionR\x06action\"\x1f\n" +
+	"\x06Action\x12\b\n" +
+	"\x04SCAN\x10\x00\x12\v\n" +
+	"\aCLAIMED\x10\x01\"R\n" +
+	"\x0fClaimAssetsResp\x12?\n" +
+	"\bverdicts\x18\x01 \x03(\v2#.cnspec.policy.v1.ClaimAssetVerdictR\bverdicts\"3\n" +
 	"\x14GetScanParametersReq\x12\x1b\n" +
-	"\tscope_mrn\x18\x01 \x01(\tR\bscopeMrn\"d\n" +
+	"\tscope_mrn\x18\x01 \x01(\tR\bscopeMrn\"\x96\x01\n" +
 	"\x0eScanParameters\x12)\n" +
 	"\x10enabled_features\x18\x01 \x03(\tR\x0fenabledFeatures\x12'\n" +
-	"\x0fmax_parallelism\x18\x02 \x01(\x05R\x0emaxParallelism\"\x97\x03\n" +
+	"\x0fmax_parallelism\x18\x02 \x01(\x05R\x0emaxParallelism\x120\n" +
+	"\x14claim_assets_enabled\x18\x03 \x01(\bR\x12claimAssetsEnabled\"\x97\x03\n" +
 	"\x12PurgeAssetsRequest\x12\x1a\n" +
 	"\bspaceMrn\x18\x01 \x01(\tR\bspaceMrn\x12\x1d\n" +
 	"\n" +
@@ -11655,7 +13038,15 @@ const file_cnspec_policy_proto_rawDesc = "" +
 	"\n" +
 	"\x06BANDED\x10\x06\x12\v\n" +
 	"\aDECAYED\x10\a\x12\f\n" +
-	"\bDISABLED\x10\b*\x87\x01\n" +
+	"\bDISABLED\x10\b*\xcf\x01\n" +
+	"\fPropertyKind\x12\x1d\n" +
+	"\x19PROPERTY_KIND_UNSPECIFIED\x10\x00\x12\x18\n" +
+	"\x14PROPERTY_KIND_STRING\x10\x01\x12\x1d\n" +
+	"\x19PROPERTY_KIND_STRING_LIST\x10\x02\x12\x1f\n" +
+	"\x1bPROPERTY_KIND_HOSTNAME_LIST\x10\x03\x12\x16\n" +
+	"\x12PROPERTY_KIND_TEXT\x10\x04\x12\x16\n" +
+	"\x12PROPERTY_KIND_ENUM\x10\x05\x12\x16\n" +
+	"\x12PROPERTY_KIND_PATH\x10\x06*\x87\x01\n" +
 	"\tGroupType\x12\x11\n" +
 	"\rUNCATEGORIZED\x10\x00\x12\v\n" +
 	"\aCHAPTER\x10\x01\x12\n" +
@@ -11706,12 +13097,21 @@ const file_cnspec_policy_proto_rawDesc = "" +
 	"\"ASSET_ACTIVITY_TRIGGER_UNSPECIFIED\x10\x00\x12!\n" +
 	"\x1dASSET_ACTIVITY_TRIGGER_AD_HOC\x10\x01\x12$\n" +
 	" ASSET_ACTIVITY_TRIGGER_SCHEDULED\x10\x02\x12$\n" +
-	" ASSET_ACTIVITY_TRIGGER_TRIGGERED\x10\x03*\xa8\x01\n" +
+	" ASSET_ACTIVITY_TRIGGER_TRIGGERED\x10\x03*\xd2\x01\n" +
 	"\rUploadURLKind\x12\x1f\n" +
 	"\x1bUPLOAD_URL_KIND_UNSPECIFIED\x10\x00\x12$\n" +
 	" UPLOAD_URL_KIND_SCAN_DATABASE_V0\x10\x01\x12&\n" +
 	"\"UPLOAD_URL_KIND_SERVERLESS_LOGS_V0\x10\x02\x12(\n" +
-	"$UPLOAD_URL_KIND_THIRD_PARTY_FINDINGS\x10\x03*N\n" +
+	"$UPLOAD_URL_KIND_THIRD_PARTY_FINDINGS\x10\x03\x12(\n" +
+	"$UPLOAD_URL_KIND_CODE_INTELLIGENCE_V0\x10\x04*\xf7\x01\n" +
+	"\x0fVulnResultState\x12!\n" +
+	"\x1dVULN_RESULT_STATE_UNSPECIFIED\x10\x00\x12\x1d\n" +
+	"\x19VULN_RESULT_STATE_PENDING\x10\x01\x12\x1b\n" +
+	"\x17VULN_RESULT_STATE_READY\x10\x02\x12\"\n" +
+	"\x1eVULN_RESULT_STATE_NOT_ASSESSED\x10\x03\x12\x1c\n" +
+	"\x18VULN_RESULT_STATE_FAILED\x10\x04\x12!\n" +
+	"\x1dVULN_RESULT_STATE_UNSUPPORTED\x10\x05\x12 \n" +
+	"\x1cVULN_RESULT_STATE_SUPERSEDED\x10\x06*N\n" +
 	"\fDownloadKind\x12\x1d\n" +
 	"\x19DOWNLOAD_KIND_UNSPECIFIED\x10\x00\x12\x1f\n" +
 	"\x1bDOWNLOAD_KIND_SCAN_MANIFEST\x10\x01*\xb3\x01\n" +
@@ -11745,19 +13145,20 @@ const file_cnspec_policy_proto_rawDesc = "" +
 	"\x0fDateFilterField\x12\x17\n" +
 	"\x13FILTER_LAST_UPDATED\x10\x00\x12\x12\n" +
 	"\x0eFILTER_CREATED\x10\x01\x12\x17\n" +
-	"\x13FILTER_LAST_SCANNED\x10\x022\x8b\x06\n" +
+	"\x13FILTER_LAST_SCANNED\x10\x022\xf6\x06\n" +
 	"\tPolicyHub\x12@\n" +
 	"\tSetBundle\x12\x18.cnspec.policy.v1.Bundle\x1a\x17.cnspec.policy.v1.Empty\"\x00\x12E\n" +
 	"\x0eValidateBundle\x12\x18.cnspec.policy.v1.Bundle\x1a\x17.cnspec.policy.v1.Empty\"\x00\x12>\n" +
 	"\tGetBundle\x12\x15.cnspec.policy.v1.Mrn\x1a\x18.cnspec.policy.v1.Bundle\"\x00\x12>\n" +
 	"\tGetPolicy\x12\x15.cnspec.policy.v1.Mrn\x1a\x18.cnspec.policy.v1.Policy\"\x00\x12@\n" +
 	"\fDeletePolicy\x12\x15.cnspec.policy.v1.Mrn\x1a\x17.cnspec.policy.v1.Empty\"\x00\x12G\n" +
-	"\x10GetPolicyFilters\x12\x15.cnspec.policy.v1.Mrn\x1a\x1a.cnspec.policy.v1.Mqueries\"\x00\x12?\n" +
+	"\x10GetPolicyFilters\x12\x15.cnspec.policy.v1.Mrn\x1a\x1a.cnspec.policy.v1.Mqueries\"\x00\x12i\n" +
+	"\x12GetPolicyFiltersV2\x12'.cnspec.policy.v1.GetPolicyFiltersV2Req\x1a(.cnspec.policy.v1.GetPolicyFiltersV2Resp\"\x00\x12?\n" +
 	"\x04List\x12\x19.cnspec.policy.v1.ListReq\x1a\x1a.cnspec.policy.v1.Policies\"\x00\x12Q\n" +
 	"\x0fDefaultPolicies\x12$.cnspec.policy.v1.DefaultPoliciesReq\x1a\x16.cnspec.policy.v1.URLs\"\x00\x12D\n" +
 	"\fGetFramework\x12\x15.cnspec.policy.v1.Mrn\x1a\x1b.cnspec.policy.v1.Framework\"\x00\x12C\n" +
 	"\x0fDeleteFramework\x12\x15.cnspec.policy.v1.Mrn\x1a\x17.cnspec.policy.v1.Empty\"\x00\x12K\n" +
-	"\x0eListFrameworks\x12\x19.cnspec.policy.v1.ListReq\x1a\x1c.cnspec.policy.v1.Frameworks\"\x002\xef\x0f\n" +
+	"\x0eListFrameworks\x12\x19.cnspec.policy.v1.ListReq\x1a\x1c.cnspec.policy.v1.Frameworks\"\x002\xb3\x11\n" +
 	"\x0ePolicyResolver\x12G\n" +
 	"\x06Assign\x12\".cnspec.policy.v1.PolicyAssignment\x1a\x17.cnspec.policy.v1.Empty\"\x00\x12I\n" +
 	"\bUnassign\x12\".cnspec.policy.v1.PolicyAssignment\x1a\x17.cnspec.policy.v1.Empty\"\x00\x12A\n" +
@@ -11772,7 +13173,8 @@ const file_cnspec_policy_proto_rawDesc = "" +
 	"\x1aReportAssetActivityStarted\x12/.cnspec.policy.v1.ReportAssetActivityStartedReq\x1a0.cnspec.policy.v1.ReportAssetActivityStartedResp\"\x00\x12W\n" +
 	"\fGetUploadURL\x12!.cnspec.policy.v1.GetUploadURLReq\x1a\".cnspec.policy.v1.GetUploadURLResp\"\x00\x12^\n" +
 	"\x15ReportUploadCompleted\x12*.cnspec.policy.v1.ReportUploadCompletedReq\x1a\x17.cnspec.policy.v1.Empty\"\x00\x12]\n" +
-	"\x0eGetDownloadURL\x12#.cnspec.policy.v1.GetDownloadURLReq\x1a$.cnspec.policy.v1.GetDownloadURLResp\"\x00\x12I\n" +
+	"\x0eGetDownloadURL\x12#.cnspec.policy.v1.GetDownloadURLReq\x1a$.cnspec.policy.v1.GetDownloadURLResp\"\x00\x12l\n" +
+	"\x13GetUploadVulnResult\x12(.cnspec.policy.v1.GetUploadVulnResultReq\x1a).cnspec.policy.v1.GetUploadVulnResultResp\"\x00\x12I\n" +
 	"\tGetReport\x12 .cnspec.policy.v1.EntityScoreReq\x1a\x18.cnspec.policy.v1.Report\"\x00\x12[\n" +
 	"\x12GetFrameworkReport\x12 .cnspec.policy.v1.EntityScoreReq\x1a!.cnspec.policy.v1.FrameworkReport\"\x00\x12H\n" +
 	"\bGetScore\x12 .cnspec.policy.v1.EntityScoreReq\x1a\x18.cnspec.policy.v1.Report\"\x00\x12t\n" +
@@ -11780,7 +13182,8 @@ const file_cnspec_policy_proto_rawDesc = "" +
 	"\x11SynchronizeAssets\x12&.cnspec.policy.v1.SynchronizeAssetsReq\x1a'.cnspec.policy.v1.SynchronizeAssetsResp\"\x00\x12`\n" +
 	"\vPurgeAssets\x12$.cnspec.policy.v1.PurgeAssetsRequest\x1a).cnspec.policy.v1.PurgeAssetsConfirmation\"\x00\x12q\n" +
 	"\x12RefreshAssetScores\x12+.cnspec.policy.v1.RefreshAssetScoresRequest\x1a,.cnspec.policy.v1.RefreshAssetScoresResponse\"\x00\x12_\n" +
-	"\x11GetScanParameters\x12&.cnspec.policy.v1.GetScanParametersReq\x1a .cnspec.policy.v1.ScanParameters\"\x00B\x1dZ\x1bgo.mondoo.com/cnspec/policyb\x06proto3"
+	"\x11GetScanParameters\x12&.cnspec.policy.v1.GetScanParametersReq\x1a .cnspec.policy.v1.ScanParameters\"\x00\x12T\n" +
+	"\vClaimAssets\x12 .cnspec.policy.v1.ClaimAssetsReq\x1a!.cnspec.policy.v1.ClaimAssetsResp\"\x00B\x1dZ\x1bgo.mondoo.com/cnspec/policyb\x06proto3"
 
 var (
 	file_cnspec_policy_proto_rawDescOnce sync.Once
@@ -11794,522 +13197,567 @@ func file_cnspec_policy_proto_rawDescGZIP() []byte {
 	return file_cnspec_policy_proto_rawDescData
 }
 
-var file_cnspec_policy_proto_enumTypes = make([]protoimpl.EnumInfo, 20)
-var file_cnspec_policy_proto_msgTypes = make([]protoimpl.MessageInfo, 162)
+var file_cnspec_policy_proto_enumTypes = make([]protoimpl.EnumInfo, 23)
+var file_cnspec_policy_proto_msgTypes = make([]protoimpl.MessageInfo, 177)
 var file_cnspec_policy_proto_goTypes = []any{
 	(Action)(0),                                 // 0: cnspec.policy.v1.Action
 	(ScoringSystem)(0),                          // 1: cnspec.policy.v1.ScoringSystem
-	(GroupType)(0),                              // 2: cnspec.policy.v1.GroupType
-	(ScopeType)(0),                              // 3: cnspec.policy.v1.ScopeType
-	(ReviewStatus)(0),                           // 4: cnspec.policy.v1.ReviewStatus
-	(ServerFeature)(0),                          // 5: cnspec.policy.v1.ServerFeature
-	(ExceptionAction)(0),                        // 6: cnspec.policy.v1.ExceptionAction
-	(ExceptionOutcome)(0),                       // 7: cnspec.policy.v1.ExceptionOutcome
-	(AssetActivityKind)(0),                      // 8: cnspec.policy.v1.AssetActivityKind
-	(AssetActivityTrigger)(0),                   // 9: cnspec.policy.v1.AssetActivityTrigger
-	(UploadURLKind)(0),                          // 10: cnspec.policy.v1.UploadURLKind
-	(DownloadKind)(0),                           // 11: cnspec.policy.v1.DownloadKind
-	(ScoreRating)(0),                            // 12: cnspec.policy.v1.ScoreRating
-	(Comparison)(0),                             // 13: cnspec.policy.v1.Comparison
-	(DateFilterField)(0),                        // 14: cnspec.policy.v1.DateFilterField
-	(Migration_Action)(0),                       // 15: cnspec.policy.v1.Migration.Action
-	(Migration_Reason)(0),                       // 16: cnspec.policy.v1.Migration.Reason
-	(ReportingJob_Type)(0),                      // 17: cnspec.policy.v1.ReportingJob.Type
-	(PolicyDelta_PolicyAssignmentActionType)(0), // 18: cnspec.policy.v1.PolicyDelta.PolicyAssignmentActionType
-	(Source_Vendor)(0),                          // 19: cnspec.policy.v1.Source.Vendor
-	(*ImpactValue)(nil),                         // 20: cnspec.policy.v1.ImpactValue
-	(*Impact)(nil),                              // 21: cnspec.policy.v1.Impact
-	(*ObjectRef)(nil),                           // 22: cnspec.policy.v1.ObjectRef
-	(*Author)(nil),                              // 23: cnspec.policy.v1.Author
-	(*MqueryRef)(nil),                           // 24: cnspec.policy.v1.MqueryRef
-	(*HumanTime)(nil),                           // 25: cnspec.policy.v1.HumanTime
-	(*TypedDoc)(nil),                            // 26: cnspec.policy.v1.TypedDoc
-	(*Remediation)(nil),                         // 27: cnspec.policy.v1.Remediation
-	(*MqueryDocs)(nil),                          // 28: cnspec.policy.v1.MqueryDocs
-	(*Filters)(nil),                             // 29: cnspec.policy.v1.Filters
-	(*Property)(nil),                            // 30: cnspec.policy.v1.Property
-	(*Mquery)(nil),                              // 31: cnspec.policy.v1.Mquery
-	(*QueryPackDocs)(nil),                       // 32: cnspec.policy.v1.QueryPackDocs
-	(*QueryGroup)(nil),                          // 33: cnspec.policy.v1.QueryGroup
-	(*QueryPack)(nil),                           // 34: cnspec.policy.v1.QueryPack
-	(*PropsReq)(nil),                            // 35: cnspec.policy.v1.PropsReq
-	(*PolicyGroup)(nil),                         // 36: cnspec.policy.v1.PolicyGroup
-	(*Validity)(nil),                            // 37: cnspec.policy.v1.Validity
-	(*PolicyRef)(nil),                           // 38: cnspec.policy.v1.PolicyRef
-	(*Policy)(nil),                              // 39: cnspec.policy.v1.Policy
-	(*Policies)(nil),                            // 40: cnspec.policy.v1.Policies
-	(*Requirement)(nil),                         // 41: cnspec.policy.v1.Requirement
-	(*QueryCounts)(nil),                         // 42: cnspec.policy.v1.QueryCounts
-	(*Bundle)(nil),                              // 43: cnspec.policy.v1.Bundle
-	(*MigrationPolicyRef)(nil),                  // 44: cnspec.policy.v1.MigrationPolicyRef
-	(*MigrationGroup)(nil),                      // 45: cnspec.policy.v1.MigrationGroup
-	(*MigrationConditions)(nil),                 // 46: cnspec.policy.v1.MigrationConditions
-	(*MigrationMetadata)(nil),                   // 47: cnspec.policy.v1.MigrationMetadata
-	(*MigrationStage)(nil),                      // 48: cnspec.policy.v1.MigrationStage
-	(*Migration)(nil),                           // 49: cnspec.policy.v1.Migration
-	(*MigrationSource)(nil),                     // 50: cnspec.policy.v1.MigrationSource
-	(*MigrationTarget)(nil),                     // 51: cnspec.policy.v1.MigrationTarget
-	(*SoftwareSelector)(nil),                    // 52: cnspec.policy.v1.SoftwareSelector
-	(*ResourceSelector)(nil),                    // 53: cnspec.policy.v1.ResourceSelector
-	(*RiskMagnitude)(nil),                       // 54: cnspec.policy.v1.RiskMagnitude
-	(*RiskFactor)(nil),                          // 55: cnspec.policy.v1.RiskFactor
-	(*RiskFactorDocs)(nil),                      // 56: cnspec.policy.v1.RiskFactorDocs
-	(*PolicyGroupDocs)(nil),                     // 57: cnspec.policy.v1.PolicyGroupDocs
-	(*PolicyDocs)(nil),                          // 58: cnspec.policy.v1.PolicyDocs
-	(*Framework)(nil),                           // 59: cnspec.policy.v1.Framework
-	(*Frameworks)(nil),                          // 60: cnspec.policy.v1.Frameworks
-	(*FrameworkGroup)(nil),                      // 61: cnspec.policy.v1.FrameworkGroup
-	(*FrameworkRef)(nil),                        // 62: cnspec.policy.v1.FrameworkRef
-	(*Evidence)(nil),                            // 63: cnspec.policy.v1.Evidence
-	(*Control)(nil),                             // 64: cnspec.policy.v1.Control
-	(*FrameworkMap)(nil),                        // 65: cnspec.policy.v1.FrameworkMap
-	(*ControlMap)(nil),                          // 66: cnspec.policy.v1.ControlMap
-	(*ControlDocs)(nil),                         // 67: cnspec.policy.v1.ControlDocs
-	(*ControlRef)(nil),                          // 68: cnspec.policy.v1.ControlRef
-	(*Asset)(nil),                               // 69: cnspec.policy.v1.Asset
-	(*ResolvedPolicy)(nil),                      // 70: cnspec.policy.v1.ResolvedPolicy
-	(*ExecutionJob)(nil),                        // 71: cnspec.policy.v1.ExecutionJob
-	(*ExecutionQuery)(nil),                      // 72: cnspec.policy.v1.ExecutionQuery
-	(*CollectorJob)(nil),                        // 73: cnspec.policy.v1.CollectorJob
-	(*RiskDataInfo)(nil),                        // 74: cnspec.policy.v1.RiskDataInfo
-	(*StringArray)(nil),                         // 75: cnspec.policy.v1.StringArray
-	(*DataQueryInfo)(nil),                       // 76: cnspec.policy.v1.DataQueryInfo
-	(*ReportingJob)(nil),                        // 77: cnspec.policy.v1.ReportingJob
-	(*Report)(nil),                              // 78: cnspec.policy.v1.Report
-	(*Reports)(nil),                             // 79: cnspec.policy.v1.Reports
-	(*ReportCollection)(nil),                    // 80: cnspec.policy.v1.ReportCollection
-	(*FrameworkReport)(nil),                     // 81: cnspec.policy.v1.FrameworkReport
-	(*ControlScore)(nil),                        // 82: cnspec.policy.v1.ControlScore
-	(*Cvss)(nil),                                // 83: cnspec.policy.v1.Cvss
-	(*CvssStats)(nil),                           // 84: cnspec.policy.v1.CvssStats
-	(*Score)(nil),                               // 85: cnspec.policy.v1.Score
-	(*ScoreDelta)(nil),                          // 86: cnspec.policy.v1.ScoreDelta
-	(*ScoredRiskFactor)(nil),                    // 87: cnspec.policy.v1.ScoredRiskFactor
-	(*ScoredRiskFactors)(nil),                   // 88: cnspec.policy.v1.ScoredRiskFactors
-	(*RiskFactorStats)(nil),                     // 89: cnspec.policy.v1.RiskFactorStats
-	(*RiskFactorsStats)(nil),                    // 90: cnspec.policy.v1.RiskFactorsStats
-	(*Stats)(nil),                               // 91: cnspec.policy.v1.Stats
-	(*ScoreDistribution)(nil),                   // 92: cnspec.policy.v1.ScoreDistribution
-	(*ScoreStats)(nil),                          // 93: cnspec.policy.v1.ScoreStats
-	(*AssetFindingsStats)(nil),                  // 94: cnspec.policy.v1.AssetFindingsStats
-	(*Empty)(nil),                               // 95: cnspec.policy.v1.Empty
-	(*Mrn)(nil),                                 // 96: cnspec.policy.v1.Mrn
-	(*Mqueries)(nil),                            // 97: cnspec.policy.v1.Mqueries
-	(*ListReq)(nil),                             // 98: cnspec.policy.v1.ListReq
-	(*DefaultPoliciesReq)(nil),                  // 99: cnspec.policy.v1.DefaultPoliciesReq
-	(*URLs)(nil),                                // 100: cnspec.policy.v1.URLs
-	(*PolicyAssignment)(nil),                    // 101: cnspec.policy.v1.PolicyAssignment
-	(*PolicyMutationDelta)(nil),                 // 102: cnspec.policy.v1.PolicyMutationDelta
-	(*PolicyDelta)(nil),                         // 103: cnspec.policy.v1.PolicyDelta
-	(*ResolveReq)(nil),                          // 104: cnspec.policy.v1.ResolveReq
-	(*UpdateAssetJobsReq)(nil),                  // 105: cnspec.policy.v1.UpdateAssetJobsReq
-	(*ExceptionSource)(nil),                     // 106: cnspec.policy.v1.ExceptionSource
-	(*ExceptionEntry)(nil),                      // 107: cnspec.policy.v1.ExceptionEntry
-	(*ExceptionSourceDeclaration)(nil),          // 108: cnspec.policy.v1.ExceptionSourceDeclaration
-	(*ExceptionDecision)(nil),                   // 109: cnspec.policy.v1.ExceptionDecision
-	(*ExceptionDecisions)(nil),                  // 110: cnspec.policy.v1.ExceptionDecisions
-	(*SubmitExceptionsReq)(nil),                 // 111: cnspec.policy.v1.SubmitExceptionsReq
-	(*SubmitExceptionsResp)(nil),                // 112: cnspec.policy.v1.SubmitExceptionsResp
-	(*StoreResultsReq)(nil),                     // 113: cnspec.policy.v1.StoreResultsReq
-	(*ReportAssetScanFailedReq)(nil),            // 114: cnspec.policy.v1.ReportAssetScanFailedReq
-	(*ReportAssetActivityStartedReq)(nil),       // 115: cnspec.policy.v1.ReportAssetActivityStartedReq
-	(*ReportAssetActivityStartedResp)(nil),      // 116: cnspec.policy.v1.ReportAssetActivityStartedResp
-	(*GetUploadURLReq)(nil),                     // 117: cnspec.policy.v1.GetUploadURLReq
-	(*GetUploadURLResp)(nil),                    // 118: cnspec.policy.v1.GetUploadURLResp
-	(*UploadURL)(nil),                           // 119: cnspec.policy.v1.UploadURL
-	(*ReportUploadCompletedReq)(nil),            // 120: cnspec.policy.v1.ReportUploadCompletedReq
-	(*GetDownloadURLReq)(nil),                   // 121: cnspec.policy.v1.GetDownloadURLReq
-	(*GetDownloadURLResp)(nil),                  // 122: cnspec.policy.v1.GetDownloadURLResp
-	(*DownloadURL)(nil),                         // 123: cnspec.policy.v1.DownloadURL
-	(*ScanStatistics)(nil),                      // 124: cnspec.policy.v1.ScanStatistics
-	(*Metric)(nil),                              // 125: cnspec.policy.v1.Metric
-	(*EntityScoreReq)(nil),                      // 126: cnspec.policy.v1.EntityScoreReq
-	(*SynchronizeAssetsReq)(nil),                // 127: cnspec.policy.v1.SynchronizeAssetsReq
-	(*SynchronizeAssetsRespAssetDetail)(nil),    // 128: cnspec.policy.v1.SynchronizeAssetsRespAssetDetail
-	(*SynchronizeAssetsResp)(nil),               // 129: cnspec.policy.v1.SynchronizeAssetsResp
-	(*GetScanParametersReq)(nil),                // 130: cnspec.policy.v1.GetScanParametersReq
-	(*ScanParameters)(nil),                      // 131: cnspec.policy.v1.ScanParameters
-	(*PurgeAssetsRequest)(nil),                  // 132: cnspec.policy.v1.PurgeAssetsRequest
-	(*DateFilter)(nil),                          // 133: cnspec.policy.v1.DateFilter
-	(*PurgeAssetsConfirmation)(nil),             // 134: cnspec.policy.v1.PurgeAssetsConfirmation
-	(*RefreshAssetScoresRequest)(nil),           // 135: cnspec.policy.v1.RefreshAssetScoresRequest
-	(*RefreshAssetScoresResponse)(nil),          // 136: cnspec.policy.v1.RefreshAssetScoresResponse
-	(*AssetRefreshResult)(nil),                  // 137: cnspec.policy.v1.AssetRefreshResult
-	(*Sources)(nil),                             // 138: cnspec.policy.v1.Sources
-	(*Source)(nil),                              // 139: cnspec.policy.v1.Source
-	nil,                                         // 140: cnspec.policy.v1.ObjectRef.TagsEntry
-	nil,                                         // 141: cnspec.policy.v1.TypedDoc.TagsEntry
-	nil,                                         // 142: cnspec.policy.v1.Filters.ItemsEntry
-	nil,                                         // 143: cnspec.policy.v1.Mquery.TagsEntry
-	nil,                                         // 144: cnspec.policy.v1.QueryPack.TagsEntry
-	nil,                                         // 145: cnspec.policy.v1.Policy.TagsEntry
-	nil,                                         // 146: cnspec.policy.v1.MigrationMetadata.LabelsEntry
-	nil,                                         // 147: cnspec.policy.v1.RiskFactor.TagsEntry
-	nil,                                         // 148: cnspec.policy.v1.Framework.TagsEntry
-	nil,                                         // 149: cnspec.policy.v1.Control.TagsEntry
-	nil,                                         // 150: cnspec.policy.v1.ExecutionJob.QueriesEntry
-	nil,                                         // 151: cnspec.policy.v1.ExecutionQuery.PropertiesEntry
-	nil,                                         // 152: cnspec.policy.v1.CollectorJob.ReportingJobsEntry
-	nil,                                         // 153: cnspec.policy.v1.CollectorJob.ReportingQueriesEntry
-	nil,                                         // 154: cnspec.policy.v1.CollectorJob.DatapointsEntry
-	nil,                                         // 155: cnspec.policy.v1.CollectorJob.RiskMrnsEntry
-	nil,                                         // 156: cnspec.policy.v1.CollectorJob.RiskFactorsEntry
-	nil,                                         // 157: cnspec.policy.v1.CollectorJob.RiskDataQueriesEntry
-	nil,                                         // 158: cnspec.policy.v1.RiskDataInfo.DatapointChecksumsEntry
-	nil,                                         // 159: cnspec.policy.v1.ReportingJob.DatapointsEntry
-	nil,                                         // 160: cnspec.policy.v1.ReportingJob.ChildJobsEntry
-	nil,                                         // 161: cnspec.policy.v1.Report.ScoresEntry
-	nil,                                         // 162: cnspec.policy.v1.Report.DataEntry
-	nil,                                         // 163: cnspec.policy.v1.Report.CvssScoresEntry
-	nil,                                         // 164: cnspec.policy.v1.ReportCollection.AssetsEntry
-	nil,                                         // 165: cnspec.policy.v1.ReportCollection.ReportsEntry
-	nil,                                         // 166: cnspec.policy.v1.ReportCollection.ErrorsEntry
-	nil,                                         // 167: cnspec.policy.v1.ReportCollection.ResolvedPoliciesEntry
-	nil,                                         // 168: cnspec.policy.v1.ReportCollection.VulnReportsEntry
-	nil,                                         // 169: cnspec.policy.v1.ReportCollection.ErrorDetailsEntry
-	nil,                                         // 170: cnspec.policy.v1.ReportCollection.ExceptionDecisionsEntry
-	nil,                                         // 171: cnspec.policy.v1.ScoredRiskFactor.DataEntry
-	nil,                                         // 172: cnspec.policy.v1.PolicyMutationDelta.PolicyDeltasEntry
-	nil,                                         // 173: cnspec.policy.v1.StoreResultsReq.DataEntry
-	nil,                                         // 174: cnspec.policy.v1.StoreResultsReq.ResourcesEntry
-	nil,                                         // 175: cnspec.policy.v1.UploadURL.HeadersEntry
-	nil,                                         // 176: cnspec.policy.v1.DownloadURL.HeadersEntry
-	nil,                                         // 177: cnspec.policy.v1.SynchronizeAssetsRespAssetDetail.AnnotationsEntry
-	nil,                                         // 178: cnspec.policy.v1.SynchronizeAssetsResp.DetailsEntry
-	nil,                                         // 179: cnspec.policy.v1.PurgeAssetsRequest.LabelsEntry
-	nil,                                         // 180: cnspec.policy.v1.PurgeAssetsConfirmation.ErrorsEntry
-	nil,                                         // 181: cnspec.policy.v1.RefreshAssetScoresRequest.LabelsEntry
-	(*timestamppb.Timestamp)(nil),               // 182: google.protobuf.Timestamp
-	(*inventory.Platform)(nil),                  // 183: cnquery.providers.v1.Platform
-	(*llx.CodeBundle)(nil),                      // 184: mql.llx.CodeBundle
-	(*llx.ErrorDetail)(nil),                     // 185: mql.llx.ErrorDetail
-	(*anypb.Any)(nil),                           // 186: google.protobuf.Any
-	(*inventory.Asset)(nil),                     // 187: cnquery.providers.v1.Asset
-	(*llx.Result)(nil),                          // 188: mql.llx.Result
-	(*mvd.VulnReport)(nil),                      // 189: mondoo.mvd.v1.VulnReport
-	(*llx.ResourceRecording)(nil),               // 190: mql.llx.ResourceRecording
-	(*recording.EntityResourcesReq)(nil),        // 191: mql.providers.v1.recording.EntityResourcesReq
-	(*recording.EntityResourcesRes)(nil),        // 192: mql.providers.v1.recording.EntityResourcesRes
+	(PropertyKind)(0),                           // 2: cnspec.policy.v1.PropertyKind
+	(GroupType)(0),                              // 3: cnspec.policy.v1.GroupType
+	(ScopeType)(0),                              // 4: cnspec.policy.v1.ScopeType
+	(ReviewStatus)(0),                           // 5: cnspec.policy.v1.ReviewStatus
+	(ServerFeature)(0),                          // 6: cnspec.policy.v1.ServerFeature
+	(ExceptionAction)(0),                        // 7: cnspec.policy.v1.ExceptionAction
+	(ExceptionOutcome)(0),                       // 8: cnspec.policy.v1.ExceptionOutcome
+	(AssetActivityKind)(0),                      // 9: cnspec.policy.v1.AssetActivityKind
+	(AssetActivityTrigger)(0),                   // 10: cnspec.policy.v1.AssetActivityTrigger
+	(UploadURLKind)(0),                          // 11: cnspec.policy.v1.UploadURLKind
+	(VulnResultState)(0),                        // 12: cnspec.policy.v1.VulnResultState
+	(DownloadKind)(0),                           // 13: cnspec.policy.v1.DownloadKind
+	(ScoreRating)(0),                            // 14: cnspec.policy.v1.ScoreRating
+	(Comparison)(0),                             // 15: cnspec.policy.v1.Comparison
+	(DateFilterField)(0),                        // 16: cnspec.policy.v1.DateFilterField
+	(Migration_Action)(0),                       // 17: cnspec.policy.v1.Migration.Action
+	(Migration_Reason)(0),                       // 18: cnspec.policy.v1.Migration.Reason
+	(ReportingJob_Type)(0),                      // 19: cnspec.policy.v1.ReportingJob.Type
+	(PolicyDelta_PolicyAssignmentActionType)(0), // 20: cnspec.policy.v1.PolicyDelta.PolicyAssignmentActionType
+	(ClaimAssetVerdict_Action)(0),               // 21: cnspec.policy.v1.ClaimAssetVerdict.Action
+	(Source_Vendor)(0),                          // 22: cnspec.policy.v1.Source.Vendor
+	(*ImpactValue)(nil),                         // 23: cnspec.policy.v1.ImpactValue
+	(*Impact)(nil),                              // 24: cnspec.policy.v1.Impact
+	(*ObjectRef)(nil),                           // 25: cnspec.policy.v1.ObjectRef
+	(*Author)(nil),                              // 26: cnspec.policy.v1.Author
+	(*MqueryRef)(nil),                           // 27: cnspec.policy.v1.MqueryRef
+	(*HumanTime)(nil),                           // 28: cnspec.policy.v1.HumanTime
+	(*TypedDoc)(nil),                            // 29: cnspec.policy.v1.TypedDoc
+	(*Remediation)(nil),                         // 30: cnspec.policy.v1.Remediation
+	(*RemediationSecret)(nil),                   // 31: cnspec.policy.v1.RemediationSecret
+	(*MqueryDocs)(nil),                          // 32: cnspec.policy.v1.MqueryDocs
+	(*Filters)(nil),                             // 33: cnspec.policy.v1.Filters
+	(*Property)(nil),                            // 34: cnspec.policy.v1.Property
+	(*PropertyPrompt)(nil),                      // 35: cnspec.policy.v1.PropertyPrompt
+	(*PropertyValidation)(nil),                  // 36: cnspec.policy.v1.PropertyValidation
+	(*PropertySuggestion)(nil),                  // 37: cnspec.policy.v1.PropertySuggestion
+	(*Mquery)(nil),                              // 38: cnspec.policy.v1.Mquery
+	(*QueryPackDocs)(nil),                       // 39: cnspec.policy.v1.QueryPackDocs
+	(*QueryGroup)(nil),                          // 40: cnspec.policy.v1.QueryGroup
+	(*QueryPack)(nil),                           // 41: cnspec.policy.v1.QueryPack
+	(*PropsReq)(nil),                            // 42: cnspec.policy.v1.PropsReq
+	(*PolicyGroup)(nil),                         // 43: cnspec.policy.v1.PolicyGroup
+	(*Validity)(nil),                            // 44: cnspec.policy.v1.Validity
+	(*PolicyRef)(nil),                           // 45: cnspec.policy.v1.PolicyRef
+	(*Policy)(nil),                              // 46: cnspec.policy.v1.Policy
+	(*Policies)(nil),                            // 47: cnspec.policy.v1.Policies
+	(*Requirement)(nil),                         // 48: cnspec.policy.v1.Requirement
+	(*QueryCounts)(nil),                         // 49: cnspec.policy.v1.QueryCounts
+	(*Bundle)(nil),                              // 50: cnspec.policy.v1.Bundle
+	(*MigrationPolicyRef)(nil),                  // 51: cnspec.policy.v1.MigrationPolicyRef
+	(*MigrationGroup)(nil),                      // 52: cnspec.policy.v1.MigrationGroup
+	(*MigrationConditions)(nil),                 // 53: cnspec.policy.v1.MigrationConditions
+	(*MigrationMetadata)(nil),                   // 54: cnspec.policy.v1.MigrationMetadata
+	(*MigrationStage)(nil),                      // 55: cnspec.policy.v1.MigrationStage
+	(*Migration)(nil),                           // 56: cnspec.policy.v1.Migration
+	(*MigrationSource)(nil),                     // 57: cnspec.policy.v1.MigrationSource
+	(*MigrationTarget)(nil),                     // 58: cnspec.policy.v1.MigrationTarget
+	(*SoftwareSelector)(nil),                    // 59: cnspec.policy.v1.SoftwareSelector
+	(*ResourceSelector)(nil),                    // 60: cnspec.policy.v1.ResourceSelector
+	(*RiskMagnitude)(nil),                       // 61: cnspec.policy.v1.RiskMagnitude
+	(*RiskFactor)(nil),                          // 62: cnspec.policy.v1.RiskFactor
+	(*RiskFactorDocs)(nil),                      // 63: cnspec.policy.v1.RiskFactorDocs
+	(*PolicyGroupDocs)(nil),                     // 64: cnspec.policy.v1.PolicyGroupDocs
+	(*PolicyDocs)(nil),                          // 65: cnspec.policy.v1.PolicyDocs
+	(*Framework)(nil),                           // 66: cnspec.policy.v1.Framework
+	(*Frameworks)(nil),                          // 67: cnspec.policy.v1.Frameworks
+	(*FrameworkGroup)(nil),                      // 68: cnspec.policy.v1.FrameworkGroup
+	(*FrameworkRef)(nil),                        // 69: cnspec.policy.v1.FrameworkRef
+	(*Evidence)(nil),                            // 70: cnspec.policy.v1.Evidence
+	(*Control)(nil),                             // 71: cnspec.policy.v1.Control
+	(*FrameworkMap)(nil),                        // 72: cnspec.policy.v1.FrameworkMap
+	(*ControlMap)(nil),                          // 73: cnspec.policy.v1.ControlMap
+	(*ControlDocs)(nil),                         // 74: cnspec.policy.v1.ControlDocs
+	(*ControlRef)(nil),                          // 75: cnspec.policy.v1.ControlRef
+	(*Asset)(nil),                               // 76: cnspec.policy.v1.Asset
+	(*ResolvedPolicy)(nil),                      // 77: cnspec.policy.v1.ResolvedPolicy
+	(*ExecutionJob)(nil),                        // 78: cnspec.policy.v1.ExecutionJob
+	(*ExecutionQuery)(nil),                      // 79: cnspec.policy.v1.ExecutionQuery
+	(*CollectorJob)(nil),                        // 80: cnspec.policy.v1.CollectorJob
+	(*RiskDataInfo)(nil),                        // 81: cnspec.policy.v1.RiskDataInfo
+	(*StringArray)(nil),                         // 82: cnspec.policy.v1.StringArray
+	(*DataQueryInfo)(nil),                       // 83: cnspec.policy.v1.DataQueryInfo
+	(*ReportingJob)(nil),                        // 84: cnspec.policy.v1.ReportingJob
+	(*Report)(nil),                              // 85: cnspec.policy.v1.Report
+	(*Reports)(nil),                             // 86: cnspec.policy.v1.Reports
+	(*ReportCollection)(nil),                    // 87: cnspec.policy.v1.ReportCollection
+	(*FrameworkReport)(nil),                     // 88: cnspec.policy.v1.FrameworkReport
+	(*ControlScore)(nil),                        // 89: cnspec.policy.v1.ControlScore
+	(*Cvss)(nil),                                // 90: cnspec.policy.v1.Cvss
+	(*CvssStats)(nil),                           // 91: cnspec.policy.v1.CvssStats
+	(*Score)(nil),                               // 92: cnspec.policy.v1.Score
+	(*ScoreDelta)(nil),                          // 93: cnspec.policy.v1.ScoreDelta
+	(*ScoredRiskFactor)(nil),                    // 94: cnspec.policy.v1.ScoredRiskFactor
+	(*ScoredRiskFactors)(nil),                   // 95: cnspec.policy.v1.ScoredRiskFactors
+	(*RiskFactorStats)(nil),                     // 96: cnspec.policy.v1.RiskFactorStats
+	(*RiskFactorsStats)(nil),                    // 97: cnspec.policy.v1.RiskFactorsStats
+	(*Stats)(nil),                               // 98: cnspec.policy.v1.Stats
+	(*ScoreDistribution)(nil),                   // 99: cnspec.policy.v1.ScoreDistribution
+	(*ScoreStats)(nil),                          // 100: cnspec.policy.v1.ScoreStats
+	(*AssetFindingsStats)(nil),                  // 101: cnspec.policy.v1.AssetFindingsStats
+	(*Empty)(nil),                               // 102: cnspec.policy.v1.Empty
+	(*Mrn)(nil),                                 // 103: cnspec.policy.v1.Mrn
+	(*Mqueries)(nil),                            // 104: cnspec.policy.v1.Mqueries
+	(*GetPolicyFiltersV2Req)(nil),               // 105: cnspec.policy.v1.GetPolicyFiltersV2Req
+	(*GetPolicyFiltersV2Resp)(nil),              // 106: cnspec.policy.v1.GetPolicyFiltersV2Resp
+	(*FilterDependency)(nil),                    // 107: cnspec.policy.v1.FilterDependency
+	(*ListReq)(nil),                             // 108: cnspec.policy.v1.ListReq
+	(*DefaultPoliciesReq)(nil),                  // 109: cnspec.policy.v1.DefaultPoliciesReq
+	(*URLs)(nil),                                // 110: cnspec.policy.v1.URLs
+	(*PolicyAssignment)(nil),                    // 111: cnspec.policy.v1.PolicyAssignment
+	(*PolicyMutationDelta)(nil),                 // 112: cnspec.policy.v1.PolicyMutationDelta
+	(*PolicyDelta)(nil),                         // 113: cnspec.policy.v1.PolicyDelta
+	(*ResolveReq)(nil),                          // 114: cnspec.policy.v1.ResolveReq
+	(*UpdateAssetJobsReq)(nil),                  // 115: cnspec.policy.v1.UpdateAssetJobsReq
+	(*ExceptionSource)(nil),                     // 116: cnspec.policy.v1.ExceptionSource
+	(*ExceptionEntry)(nil),                      // 117: cnspec.policy.v1.ExceptionEntry
+	(*ExceptionSourceDeclaration)(nil),          // 118: cnspec.policy.v1.ExceptionSourceDeclaration
+	(*ExceptionDecision)(nil),                   // 119: cnspec.policy.v1.ExceptionDecision
+	(*ExceptionDecisions)(nil),                  // 120: cnspec.policy.v1.ExceptionDecisions
+	(*SubmitExceptionsReq)(nil),                 // 121: cnspec.policy.v1.SubmitExceptionsReq
+	(*SubmitExceptionsResp)(nil),                // 122: cnspec.policy.v1.SubmitExceptionsResp
+	(*StoreResultsReq)(nil),                     // 123: cnspec.policy.v1.StoreResultsReq
+	(*ReportAssetScanFailedReq)(nil),            // 124: cnspec.policy.v1.ReportAssetScanFailedReq
+	(*ReportAssetActivityStartedReq)(nil),       // 125: cnspec.policy.v1.ReportAssetActivityStartedReq
+	(*ReportAssetActivityStartedResp)(nil),      // 126: cnspec.policy.v1.ReportAssetActivityStartedResp
+	(*GetUploadURLReq)(nil),                     // 127: cnspec.policy.v1.GetUploadURLReq
+	(*GetUploadURLResp)(nil),                    // 128: cnspec.policy.v1.GetUploadURLResp
+	(*UploadURL)(nil),                           // 129: cnspec.policy.v1.UploadURL
+	(*ReportUploadCompletedReq)(nil),            // 130: cnspec.policy.v1.ReportUploadCompletedReq
+	(*GetUploadVulnResultReq)(nil),              // 131: cnspec.policy.v1.GetUploadVulnResultReq
+	(*GetUploadVulnResultResp)(nil),             // 132: cnspec.policy.v1.GetUploadVulnResultResp
+	(*VulnAssessment)(nil),                      // 133: cnspec.policy.v1.VulnAssessment
+	(*GetDownloadURLReq)(nil),                   // 134: cnspec.policy.v1.GetDownloadURLReq
+	(*GetDownloadURLResp)(nil),                  // 135: cnspec.policy.v1.GetDownloadURLResp
+	(*DownloadURL)(nil),                         // 136: cnspec.policy.v1.DownloadURL
+	(*ScanStatistics)(nil),                      // 137: cnspec.policy.v1.ScanStatistics
+	(*Metric)(nil),                              // 138: cnspec.policy.v1.Metric
+	(*EntityScoreReq)(nil),                      // 139: cnspec.policy.v1.EntityScoreReq
+	(*SynchronizeAssetsReq)(nil),                // 140: cnspec.policy.v1.SynchronizeAssetsReq
+	(*SynchronizeAssetsRespAssetDetail)(nil),    // 141: cnspec.policy.v1.SynchronizeAssetsRespAssetDetail
+	(*RejectedAnnotation)(nil),                  // 142: cnspec.policy.v1.RejectedAnnotation
+	(*SynchronizeAssetsResp)(nil),               // 143: cnspec.policy.v1.SynchronizeAssetsResp
+	(*ClaimAssetsReq)(nil),                      // 144: cnspec.policy.v1.ClaimAssetsReq
+	(*ClaimAssetVerdict)(nil),                   // 145: cnspec.policy.v1.ClaimAssetVerdict
+	(*ClaimAssetsResp)(nil),                     // 146: cnspec.policy.v1.ClaimAssetsResp
+	(*GetScanParametersReq)(nil),                // 147: cnspec.policy.v1.GetScanParametersReq
+	(*ScanParameters)(nil),                      // 148: cnspec.policy.v1.ScanParameters
+	(*PurgeAssetsRequest)(nil),                  // 149: cnspec.policy.v1.PurgeAssetsRequest
+	(*DateFilter)(nil),                          // 150: cnspec.policy.v1.DateFilter
+	(*PurgeAssetsConfirmation)(nil),             // 151: cnspec.policy.v1.PurgeAssetsConfirmation
+	(*RefreshAssetScoresRequest)(nil),           // 152: cnspec.policy.v1.RefreshAssetScoresRequest
+	(*RefreshAssetScoresResponse)(nil),          // 153: cnspec.policy.v1.RefreshAssetScoresResponse
+	(*AssetRefreshResult)(nil),                  // 154: cnspec.policy.v1.AssetRefreshResult
+	(*Sources)(nil),                             // 155: cnspec.policy.v1.Sources
+	(*Source)(nil),                              // 156: cnspec.policy.v1.Source
+	nil,                                         // 157: cnspec.policy.v1.ObjectRef.TagsEntry
+	nil,                                         // 158: cnspec.policy.v1.TypedDoc.TagsEntry
+	nil,                                         // 159: cnspec.policy.v1.Filters.ItemsEntry
+	nil,                                         // 160: cnspec.policy.v1.Mquery.TagsEntry
+	nil,                                         // 161: cnspec.policy.v1.QueryPack.TagsEntry
+	nil,                                         // 162: cnspec.policy.v1.Policy.TagsEntry
+	nil,                                         // 163: cnspec.policy.v1.MigrationMetadata.LabelsEntry
+	nil,                                         // 164: cnspec.policy.v1.RiskFactor.TagsEntry
+	nil,                                         // 165: cnspec.policy.v1.Framework.TagsEntry
+	nil,                                         // 166: cnspec.policy.v1.Control.TagsEntry
+	nil,                                         // 167: cnspec.policy.v1.ExecutionJob.QueriesEntry
+	nil,                                         // 168: cnspec.policy.v1.ExecutionQuery.PropertiesEntry
+	nil,                                         // 169: cnspec.policy.v1.CollectorJob.ReportingJobsEntry
+	nil,                                         // 170: cnspec.policy.v1.CollectorJob.ReportingQueriesEntry
+	nil,                                         // 171: cnspec.policy.v1.CollectorJob.DatapointsEntry
+	nil,                                         // 172: cnspec.policy.v1.CollectorJob.RiskMrnsEntry
+	nil,                                         // 173: cnspec.policy.v1.CollectorJob.RiskFactorsEntry
+	nil,                                         // 174: cnspec.policy.v1.CollectorJob.RiskDataQueriesEntry
+	nil,                                         // 175: cnspec.policy.v1.RiskDataInfo.DatapointChecksumsEntry
+	nil,                                         // 176: cnspec.policy.v1.ReportingJob.DatapointsEntry
+	nil,                                         // 177: cnspec.policy.v1.ReportingJob.ChildJobsEntry
+	nil,                                         // 178: cnspec.policy.v1.Report.ScoresEntry
+	nil,                                         // 179: cnspec.policy.v1.Report.DataEntry
+	nil,                                         // 180: cnspec.policy.v1.Report.CvssScoresEntry
+	nil,                                         // 181: cnspec.policy.v1.ReportCollection.AssetsEntry
+	nil,                                         // 182: cnspec.policy.v1.ReportCollection.ReportsEntry
+	nil,                                         // 183: cnspec.policy.v1.ReportCollection.ErrorsEntry
+	nil,                                         // 184: cnspec.policy.v1.ReportCollection.ResolvedPoliciesEntry
+	nil,                                         // 185: cnspec.policy.v1.ReportCollection.VulnReportsEntry
+	nil,                                         // 186: cnspec.policy.v1.ReportCollection.ErrorDetailsEntry
+	nil,                                         // 187: cnspec.policy.v1.ReportCollection.ExceptionDecisionsEntry
+	nil,                                         // 188: cnspec.policy.v1.ReportCollection.VulnAssessmentsEntry
+	nil,                                         // 189: cnspec.policy.v1.ScoredRiskFactor.DataEntry
+	nil,                                         // 190: cnspec.policy.v1.PolicyMutationDelta.PolicyDeltasEntry
+	nil,                                         // 191: cnspec.policy.v1.StoreResultsReq.DataEntry
+	nil,                                         // 192: cnspec.policy.v1.StoreResultsReq.ResourcesEntry
+	nil,                                         // 193: cnspec.policy.v1.UploadURL.HeadersEntry
+	nil,                                         // 194: cnspec.policy.v1.DownloadURL.HeadersEntry
+	nil,                                         // 195: cnspec.policy.v1.SynchronizeAssetsRespAssetDetail.AnnotationsEntry
+	nil,                                         // 196: cnspec.policy.v1.SynchronizeAssetsResp.DetailsEntry
+	nil,                                         // 197: cnspec.policy.v1.PurgeAssetsRequest.LabelsEntry
+	nil,                                         // 198: cnspec.policy.v1.PurgeAssetsConfirmation.ErrorsEntry
+	nil,                                         // 199: cnspec.policy.v1.RefreshAssetScoresRequest.LabelsEntry
+	(*timestamppb.Timestamp)(nil),               // 200: google.protobuf.Timestamp
+	(*inventory.Platform)(nil),                  // 201: cnquery.providers.v1.Platform
+	(*llx.CodeBundle)(nil),                      // 202: mql.llx.CodeBundle
+	(*llx.ErrorDetail)(nil),                     // 203: mql.llx.ErrorDetail
+	(*anypb.Any)(nil),                           // 204: google.protobuf.Any
+	(*mvd.VulnReport)(nil),                      // 205: mondoo.mvd.v1.VulnReport
+	(*durationpb.Duration)(nil),                 // 206: google.protobuf.Duration
+	(*inventory.Asset)(nil),                     // 207: cnquery.providers.v1.Asset
+	(*llx.Result)(nil),                          // 208: mql.llx.Result
+	(*llx.ResourceRecording)(nil),               // 209: mql.llx.ResourceRecording
+	(*recording.EntityResourcesReq)(nil),        // 210: mql.providers.v1.recording.EntityResourcesReq
+	(*recording.EntityResourcesRes)(nil),        // 211: mql.providers.v1.recording.EntityResourcesRes
 }
 var file_cnspec_policy_proto_depIdxs = []int32{
-	20,  // 0: cnspec.policy.v1.Impact.value:type_name -> cnspec.policy.v1.ImpactValue
+	23,  // 0: cnspec.policy.v1.Impact.value:type_name -> cnspec.policy.v1.ImpactValue
 	1,   // 1: cnspec.policy.v1.Impact.scoring:type_name -> cnspec.policy.v1.ScoringSystem
 	0,   // 2: cnspec.policy.v1.Impact.action:type_name -> cnspec.policy.v1.Action
-	140, // 3: cnspec.policy.v1.ObjectRef.tags:type_name -> cnspec.policy.v1.ObjectRef.TagsEntry
-	141, // 4: cnspec.policy.v1.TypedDoc.tags:type_name -> cnspec.policy.v1.TypedDoc.TagsEntry
-	26,  // 5: cnspec.policy.v1.Remediation.items:type_name -> cnspec.policy.v1.TypedDoc
-	24,  // 6: cnspec.policy.v1.MqueryDocs.refs:type_name -> cnspec.policy.v1.MqueryRef
-	27,  // 7: cnspec.policy.v1.MqueryDocs.remediation:type_name -> cnspec.policy.v1.Remediation
-	142, // 8: cnspec.policy.v1.Filters.items:type_name -> cnspec.policy.v1.Filters.ItemsEntry
-	22,  // 9: cnspec.policy.v1.Property.for:type_name -> cnspec.policy.v1.ObjectRef
-	24,  // 10: cnspec.policy.v1.Mquery.refs:type_name -> cnspec.policy.v1.MqueryRef
-	28,  // 11: cnspec.policy.v1.Mquery.docs:type_name -> cnspec.policy.v1.MqueryDocs
-	21,  // 12: cnspec.policy.v1.Mquery.impact:type_name -> cnspec.policy.v1.Impact
-	143, // 13: cnspec.policy.v1.Mquery.tags:type_name -> cnspec.policy.v1.Mquery.TagsEntry
-	29,  // 14: cnspec.policy.v1.Mquery.filters:type_name -> cnspec.policy.v1.Filters
-	30,  // 15: cnspec.policy.v1.Mquery.props:type_name -> cnspec.policy.v1.Property
-	22,  // 16: cnspec.policy.v1.Mquery.variants:type_name -> cnspec.policy.v1.ObjectRef
-	0,   // 17: cnspec.policy.v1.Mquery.action:type_name -> cnspec.policy.v1.Action
-	31,  // 18: cnspec.policy.v1.QueryGroup.queries:type_name -> cnspec.policy.v1.Mquery
-	29,  // 19: cnspec.policy.v1.QueryGroup.filters:type_name -> cnspec.policy.v1.Filters
-	31,  // 20: cnspec.policy.v1.QueryPack.queries:type_name -> cnspec.policy.v1.Mquery
-	33,  // 21: cnspec.policy.v1.QueryPack.groups:type_name -> cnspec.policy.v1.QueryGroup
-	30,  // 22: cnspec.policy.v1.QueryPack.props:type_name -> cnspec.policy.v1.Property
-	29,  // 23: cnspec.policy.v1.QueryPack.computed_filters:type_name -> cnspec.policy.v1.Filters
-	29,  // 24: cnspec.policy.v1.QueryPack.filters:type_name -> cnspec.policy.v1.Filters
-	41,  // 25: cnspec.policy.v1.QueryPack.require:type_name -> cnspec.policy.v1.Requirement
-	32,  // 26: cnspec.policy.v1.QueryPack.docs:type_name -> cnspec.policy.v1.QueryPackDocs
-	23,  // 27: cnspec.policy.v1.QueryPack.authors:type_name -> cnspec.policy.v1.Author
-	144, // 28: cnspec.policy.v1.QueryPack.tags:type_name -> cnspec.policy.v1.QueryPack.TagsEntry
-	30,  // 29: cnspec.policy.v1.PropsReq.props:type_name -> cnspec.policy.v1.Property
-	38,  // 30: cnspec.policy.v1.PolicyGroup.policies:type_name -> cnspec.policy.v1.PolicyRef
-	31,  // 31: cnspec.policy.v1.PolicyGroup.checks:type_name -> cnspec.policy.v1.Mquery
-	31,  // 32: cnspec.policy.v1.PolicyGroup.queries:type_name -> cnspec.policy.v1.Mquery
-	2,   // 33: cnspec.policy.v1.PolicyGroup.type:type_name -> cnspec.policy.v1.GroupType
-	29,  // 34: cnspec.policy.v1.PolicyGroup.filters:type_name -> cnspec.policy.v1.Filters
-	37,  // 35: cnspec.policy.v1.PolicyGroup.valid:type_name -> cnspec.policy.v1.Validity
-	57,  // 36: cnspec.policy.v1.PolicyGroup.docs:type_name -> cnspec.policy.v1.PolicyGroupDocs
-	23,  // 37: cnspec.policy.v1.PolicyGroup.authors:type_name -> cnspec.policy.v1.Author
-	23,  // 38: cnspec.policy.v1.PolicyGroup.reviewers:type_name -> cnspec.policy.v1.Author
-	4,   // 39: cnspec.policy.v1.PolicyGroup.review_status:type_name -> cnspec.policy.v1.ReviewStatus
-	25,  // 40: cnspec.policy.v1.Validity.from:type_name -> cnspec.policy.v1.HumanTime
-	25,  // 41: cnspec.policy.v1.Validity.until:type_name -> cnspec.policy.v1.HumanTime
-	0,   // 42: cnspec.policy.v1.PolicyRef.action:type_name -> cnspec.policy.v1.Action
-	21,  // 43: cnspec.policy.v1.PolicyRef.impact:type_name -> cnspec.policy.v1.Impact
-	1,   // 44: cnspec.policy.v1.PolicyRef.scoring_system:type_name -> cnspec.policy.v1.ScoringSystem
-	36,  // 45: cnspec.policy.v1.Policy.groups:type_name -> cnspec.policy.v1.PolicyGroup
-	58,  // 46: cnspec.policy.v1.Policy.docs:type_name -> cnspec.policy.v1.PolicyDocs
-	1,   // 47: cnspec.policy.v1.Policy.scoring_system:type_name -> cnspec.policy.v1.ScoringSystem
-	23,  // 48: cnspec.policy.v1.Policy.authors:type_name -> cnspec.policy.v1.Author
-	145, // 49: cnspec.policy.v1.Policy.tags:type_name -> cnspec.policy.v1.Policy.TagsEntry
-	30,  // 50: cnspec.policy.v1.Policy.props:type_name -> cnspec.policy.v1.Property
-	55,  // 51: cnspec.policy.v1.Policy.risk_factors:type_name -> cnspec.policy.v1.RiskFactor
-	41,  // 52: cnspec.policy.v1.Policy.require:type_name -> cnspec.policy.v1.Requirement
-	29,  // 53: cnspec.policy.v1.Policy.computed_filters:type_name -> cnspec.policy.v1.Filters
-	42,  // 54: cnspec.policy.v1.Policy.query_counts:type_name -> cnspec.policy.v1.QueryCounts
-	39,  // 55: cnspec.policy.v1.Policies.items:type_name -> cnspec.policy.v1.Policy
-	39,  // 56: cnspec.policy.v1.Bundle.policies:type_name -> cnspec.policy.v1.Policy
-	34,  // 57: cnspec.policy.v1.Bundle.packs:type_name -> cnspec.policy.v1.QueryPack
-	30,  // 58: cnspec.policy.v1.Bundle.props:type_name -> cnspec.policy.v1.Property
-	31,  // 59: cnspec.policy.v1.Bundle.queries:type_name -> cnspec.policy.v1.Mquery
-	59,  // 60: cnspec.policy.v1.Bundle.frameworks:type_name -> cnspec.policy.v1.Framework
-	65,  // 61: cnspec.policy.v1.Bundle.framework_maps:type_name -> cnspec.policy.v1.FrameworkMap
-	58,  // 62: cnspec.policy.v1.Bundle.docs:type_name -> cnspec.policy.v1.PolicyDocs
-	45,  // 63: cnspec.policy.v1.Bundle.migration_groups:type_name -> cnspec.policy.v1.MigrationGroup
-	49,  // 64: cnspec.policy.v1.MigrationGroup.migrations:type_name -> cnspec.policy.v1.Migration
-	46,  // 65: cnspec.policy.v1.MigrationGroup.conditions:type_name -> cnspec.policy.v1.MigrationConditions
-	48,  // 66: cnspec.policy.v1.MigrationGroup.stages:type_name -> cnspec.policy.v1.MigrationStage
-	24,  // 67: cnspec.policy.v1.MigrationGroup.refs:type_name -> cnspec.policy.v1.MqueryRef
-	47,  // 68: cnspec.policy.v1.MigrationGroup.metadata:type_name -> cnspec.policy.v1.MigrationMetadata
-	44,  // 69: cnspec.policy.v1.MigrationConditions.source_policy:type_name -> cnspec.policy.v1.MigrationPolicyRef
-	44,  // 70: cnspec.policy.v1.MigrationConditions.target_policy:type_name -> cnspec.policy.v1.MigrationPolicyRef
-	182, // 71: cnspec.policy.v1.MigrationMetadata.created_at:type_name -> google.protobuf.Timestamp
-	146, // 72: cnspec.policy.v1.MigrationMetadata.labels:type_name -> cnspec.policy.v1.MigrationMetadata.LabelsEntry
-	49,  // 73: cnspec.policy.v1.MigrationStage.query_migrations:type_name -> cnspec.policy.v1.Migration
-	49,  // 74: cnspec.policy.v1.MigrationStage.policy_migrations:type_name -> cnspec.policy.v1.Migration
-	50,  // 75: cnspec.policy.v1.Migration.source:type_name -> cnspec.policy.v1.MigrationSource
-	51,  // 76: cnspec.policy.v1.Migration.target:type_name -> cnspec.policy.v1.MigrationTarget
-	15,  // 77: cnspec.policy.v1.Migration.action:type_name -> cnspec.policy.v1.Migration.Action
-	16,  // 78: cnspec.policy.v1.Migration.reason:type_name -> cnspec.policy.v1.Migration.Reason
-	24,  // 79: cnspec.policy.v1.Migration.refs:type_name -> cnspec.policy.v1.MqueryRef
-	56,  // 80: cnspec.policy.v1.RiskFactor.docs:type_name -> cnspec.policy.v1.RiskFactorDocs
-	29,  // 81: cnspec.policy.v1.RiskFactor.filters:type_name -> cnspec.policy.v1.Filters
-	31,  // 82: cnspec.policy.v1.RiskFactor.checks:type_name -> cnspec.policy.v1.Mquery
-	31,  // 83: cnspec.policy.v1.RiskFactor.queries:type_name -> cnspec.policy.v1.Mquery
-	3,   // 84: cnspec.policy.v1.RiskFactor.scope:type_name -> cnspec.policy.v1.ScopeType
-	54,  // 85: cnspec.policy.v1.RiskFactor.magnitude:type_name -> cnspec.policy.v1.RiskMagnitude
-	52,  // 86: cnspec.policy.v1.RiskFactor.software:type_name -> cnspec.policy.v1.SoftwareSelector
-	53,  // 87: cnspec.policy.v1.RiskFactor.resources:type_name -> cnspec.policy.v1.ResourceSelector
-	0,   // 88: cnspec.policy.v1.RiskFactor.action:type_name -> cnspec.policy.v1.Action
-	147, // 89: cnspec.policy.v1.RiskFactor.tags:type_name -> cnspec.policy.v1.RiskFactor.TagsEntry
-	61,  // 90: cnspec.policy.v1.Framework.groups:type_name -> cnspec.policy.v1.FrameworkGroup
-	58,  // 91: cnspec.policy.v1.Framework.docs:type_name -> cnspec.policy.v1.PolicyDocs
-	23,  // 92: cnspec.policy.v1.Framework.authors:type_name -> cnspec.policy.v1.Author
-	148, // 93: cnspec.policy.v1.Framework.tags:type_name -> cnspec.policy.v1.Framework.TagsEntry
-	62,  // 94: cnspec.policy.v1.Framework.dependencies:type_name -> cnspec.policy.v1.FrameworkRef
-	65,  // 95: cnspec.policy.v1.Framework.framework_maps:type_name -> cnspec.policy.v1.FrameworkMap
-	59,  // 96: cnspec.policy.v1.Frameworks.items:type_name -> cnspec.policy.v1.Framework
-	64,  // 97: cnspec.policy.v1.FrameworkGroup.controls:type_name -> cnspec.policy.v1.Control
-	2,   // 98: cnspec.policy.v1.FrameworkGroup.type:type_name -> cnspec.policy.v1.GroupType
-	57,  // 99: cnspec.policy.v1.FrameworkGroup.docs:type_name -> cnspec.policy.v1.PolicyGroupDocs
-	23,  // 100: cnspec.policy.v1.FrameworkGroup.authors:type_name -> cnspec.policy.v1.Author
-	23,  // 101: cnspec.policy.v1.FrameworkGroup.reviewers:type_name -> cnspec.policy.v1.Author
-	4,   // 102: cnspec.policy.v1.FrameworkGroup.review_status:type_name -> cnspec.policy.v1.ReviewStatus
-	0,   // 103: cnspec.policy.v1.FrameworkRef.action:type_name -> cnspec.policy.v1.Action
-	31,  // 104: cnspec.policy.v1.Evidence.checks:type_name -> cnspec.policy.v1.Mquery
-	31,  // 105: cnspec.policy.v1.Evidence.queries:type_name -> cnspec.policy.v1.Mquery
-	68,  // 106: cnspec.policy.v1.Evidence.controls:type_name -> cnspec.policy.v1.ControlRef
-	67,  // 107: cnspec.policy.v1.Control.docs:type_name -> cnspec.policy.v1.ControlDocs
-	149, // 108: cnspec.policy.v1.Control.tags:type_name -> cnspec.policy.v1.Control.TagsEntry
-	0,   // 109: cnspec.policy.v1.Control.action:type_name -> cnspec.policy.v1.Action
-	63,  // 110: cnspec.policy.v1.Control.evidence:type_name -> cnspec.policy.v1.Evidence
-	22,  // 111: cnspec.policy.v1.FrameworkMap.framework_dependencies:type_name -> cnspec.policy.v1.ObjectRef
-	22,  // 112: cnspec.policy.v1.FrameworkMap.policy_dependencies:type_name -> cnspec.policy.v1.ObjectRef
-	22,  // 113: cnspec.policy.v1.FrameworkMap.query_pack_dependencies:type_name -> cnspec.policy.v1.ObjectRef
-	66,  // 114: cnspec.policy.v1.FrameworkMap.controls:type_name -> cnspec.policy.v1.ControlMap
-	22,  // 115: cnspec.policy.v1.FrameworkMap.framework_owner:type_name -> cnspec.policy.v1.ObjectRef
-	68,  // 116: cnspec.policy.v1.ControlMap.checks:type_name -> cnspec.policy.v1.ControlRef
-	68,  // 117: cnspec.policy.v1.ControlMap.policies:type_name -> cnspec.policy.v1.ControlRef
-	68,  // 118: cnspec.policy.v1.ControlMap.controls:type_name -> cnspec.policy.v1.ControlRef
-	68,  // 119: cnspec.policy.v1.ControlMap.queries:type_name -> cnspec.policy.v1.ControlRef
-	24,  // 120: cnspec.policy.v1.ControlDocs.refs:type_name -> cnspec.policy.v1.MqueryRef
-	0,   // 121: cnspec.policy.v1.ControlRef.action:type_name -> cnspec.policy.v1.Action
-	183, // 122: cnspec.policy.v1.Asset.platform:type_name -> cnquery.providers.v1.Platform
-	71,  // 123: cnspec.policy.v1.ResolvedPolicy.execution_job:type_name -> cnspec.policy.v1.ExecutionJob
-	73,  // 124: cnspec.policy.v1.ResolvedPolicy.collector_job:type_name -> cnspec.policy.v1.CollectorJob
-	31,  // 125: cnspec.policy.v1.ResolvedPolicy.filters:type_name -> cnspec.policy.v1.Mquery
-	5,   // 126: cnspec.policy.v1.ResolvedPolicy.features:type_name -> cnspec.policy.v1.ServerFeature
-	150, // 127: cnspec.policy.v1.ExecutionJob.queries:type_name -> cnspec.policy.v1.ExecutionJob.QueriesEntry
-	151, // 128: cnspec.policy.v1.ExecutionQuery.properties:type_name -> cnspec.policy.v1.ExecutionQuery.PropertiesEntry
-	184, // 129: cnspec.policy.v1.ExecutionQuery.code:type_name -> mql.llx.CodeBundle
-	152, // 130: cnspec.policy.v1.CollectorJob.reporting_jobs:type_name -> cnspec.policy.v1.CollectorJob.ReportingJobsEntry
-	153, // 131: cnspec.policy.v1.CollectorJob.reporting_queries:type_name -> cnspec.policy.v1.CollectorJob.ReportingQueriesEntry
-	154, // 132: cnspec.policy.v1.CollectorJob.datapoints:type_name -> cnspec.policy.v1.CollectorJob.DatapointsEntry
-	155, // 133: cnspec.policy.v1.CollectorJob.risk_mrns:type_name -> cnspec.policy.v1.CollectorJob.RiskMrnsEntry
-	156, // 134: cnspec.policy.v1.CollectorJob.risk_factors:type_name -> cnspec.policy.v1.CollectorJob.RiskFactorsEntry
-	157, // 135: cnspec.policy.v1.CollectorJob.risk_data_queries:type_name -> cnspec.policy.v1.CollectorJob.RiskDataQueriesEntry
-	158, // 136: cnspec.policy.v1.RiskDataInfo.datapoint_checksums:type_name -> cnspec.policy.v1.RiskDataInfo.DatapointChecksumsEntry
-	1,   // 137: cnspec.policy.v1.ReportingJob.scoring_system:type_name -> cnspec.policy.v1.ScoringSystem
-	159, // 138: cnspec.policy.v1.ReportingJob.datapoints:type_name -> cnspec.policy.v1.ReportingJob.DatapointsEntry
-	160, // 139: cnspec.policy.v1.ReportingJob.child_jobs:type_name -> cnspec.policy.v1.ReportingJob.ChildJobsEntry
-	17,  // 140: cnspec.policy.v1.ReportingJob.type:type_name -> cnspec.policy.v1.ReportingJob.Type
-	85,  // 141: cnspec.policy.v1.Report.score:type_name -> cnspec.policy.v1.Score
-	161, // 142: cnspec.policy.v1.Report.scores:type_name -> cnspec.policy.v1.Report.ScoresEntry
-	162, // 143: cnspec.policy.v1.Report.data:type_name -> cnspec.policy.v1.Report.DataEntry
-	91,  // 144: cnspec.policy.v1.Report.stats:type_name -> cnspec.policy.v1.Stats
-	88,  // 145: cnspec.policy.v1.Report.risks:type_name -> cnspec.policy.v1.ScoredRiskFactors
-	91,  // 146: cnspec.policy.v1.Report.ignored_stats:type_name -> cnspec.policy.v1.Stats
-	83,  // 147: cnspec.policy.v1.Report.cvss_score:type_name -> cnspec.policy.v1.Cvss
-	163, // 148: cnspec.policy.v1.Report.cvss_scores:type_name -> cnspec.policy.v1.Report.CvssScoresEntry
-	84,  // 149: cnspec.policy.v1.Report.cvss_stats:type_name -> cnspec.policy.v1.CvssStats
-	78,  // 150: cnspec.policy.v1.Reports.reports:type_name -> cnspec.policy.v1.Report
-	164, // 151: cnspec.policy.v1.ReportCollection.assets:type_name -> cnspec.policy.v1.ReportCollection.AssetsEntry
-	43,  // 152: cnspec.policy.v1.ReportCollection.bundle:type_name -> cnspec.policy.v1.Bundle
-	165, // 153: cnspec.policy.v1.ReportCollection.reports:type_name -> cnspec.policy.v1.ReportCollection.ReportsEntry
-	166, // 154: cnspec.policy.v1.ReportCollection.errors:type_name -> cnspec.policy.v1.ReportCollection.ErrorsEntry
-	167, // 155: cnspec.policy.v1.ReportCollection.resolved_policies:type_name -> cnspec.policy.v1.ReportCollection.ResolvedPoliciesEntry
-	168, // 156: cnspec.policy.v1.ReportCollection.vuln_reports:type_name -> cnspec.policy.v1.ReportCollection.VulnReportsEntry
-	169, // 157: cnspec.policy.v1.ReportCollection.error_details:type_name -> cnspec.policy.v1.ReportCollection.ErrorDetailsEntry
-	170, // 158: cnspec.policy.v1.ReportCollection.exception_decisions:type_name -> cnspec.policy.v1.ReportCollection.ExceptionDecisionsEntry
-	82,  // 159: cnspec.policy.v1.FrameworkReport.score:type_name -> cnspec.policy.v1.ControlScore
-	82,  // 160: cnspec.policy.v1.FrameworkReport.controls:type_name -> cnspec.policy.v1.ControlScore
-	82,  // 161: cnspec.policy.v1.ControlScore.assets:type_name -> cnspec.policy.v1.ControlScore
-	92,  // 162: cnspec.policy.v1.ControlScore.scores:type_name -> cnspec.policy.v1.ScoreDistribution
-	88,  // 163: cnspec.policy.v1.Score.risk_factors:type_name -> cnspec.policy.v1.ScoredRiskFactors
-	139, // 164: cnspec.policy.v1.Score.source:type_name -> cnspec.policy.v1.Source
-	138, // 165: cnspec.policy.v1.Score.sources:type_name -> cnspec.policy.v1.Sources
-	185, // 166: cnspec.policy.v1.Score.error_details:type_name -> mql.llx.ErrorDetail
-	171, // 167: cnspec.policy.v1.ScoredRiskFactor.data:type_name -> cnspec.policy.v1.ScoredRiskFactor.DataEntry
-	87,  // 168: cnspec.policy.v1.ScoredRiskFactors.items:type_name -> cnspec.policy.v1.ScoredRiskFactor
-	89,  // 169: cnspec.policy.v1.RiskFactorsStats.items:type_name -> cnspec.policy.v1.RiskFactorStats
-	92,  // 170: cnspec.policy.v1.Stats.failed:type_name -> cnspec.policy.v1.ScoreDistribution
-	92,  // 171: cnspec.policy.v1.Stats.passed:type_name -> cnspec.policy.v1.ScoreDistribution
-	92,  // 172: cnspec.policy.v1.Stats.errors:type_name -> cnspec.policy.v1.ScoreDistribution
-	93,  // 173: cnspec.policy.v1.AssetFindingsStats.score_stats:type_name -> cnspec.policy.v1.ScoreStats
-	90,  // 174: cnspec.policy.v1.AssetFindingsStats.risk_factors:type_name -> cnspec.policy.v1.RiskFactorsStats
-	31,  // 175: cnspec.policy.v1.Mqueries.items:type_name -> cnspec.policy.v1.Mquery
-	0,   // 176: cnspec.policy.v1.PolicyAssignment.action:type_name -> cnspec.policy.v1.Action
-	1,   // 177: cnspec.policy.v1.PolicyAssignment.scoring_system:type_name -> cnspec.policy.v1.ScoringSystem
-	172, // 178: cnspec.policy.v1.PolicyMutationDelta.policy_deltas:type_name -> cnspec.policy.v1.PolicyMutationDelta.PolicyDeltasEntry
-	0,   // 179: cnspec.policy.v1.PolicyMutationDelta.action:type_name -> cnspec.policy.v1.Action
-	18,  // 180: cnspec.policy.v1.PolicyDelta.action:type_name -> cnspec.policy.v1.PolicyDelta.PolicyAssignmentActionType
-	1,   // 181: cnspec.policy.v1.PolicyDelta.scoring_system:type_name -> cnspec.policy.v1.ScoringSystem
-	31,  // 182: cnspec.policy.v1.ResolveReq.asset_filters:type_name -> cnspec.policy.v1.Mquery
-	31,  // 183: cnspec.policy.v1.UpdateAssetJobsReq.asset_filters:type_name -> cnspec.policy.v1.Mquery
-	6,   // 184: cnspec.policy.v1.ExceptionEntry.action:type_name -> cnspec.policy.v1.ExceptionAction
-	25,  // 185: cnspec.policy.v1.ExceptionEntry.valid_until:type_name -> cnspec.policy.v1.HumanTime
-	106, // 186: cnspec.policy.v1.ExceptionEntry.source:type_name -> cnspec.policy.v1.ExceptionSource
-	106, // 187: cnspec.policy.v1.ExceptionSourceDeclaration.source:type_name -> cnspec.policy.v1.ExceptionSource
-	107, // 188: cnspec.policy.v1.ExceptionDecision.entry:type_name -> cnspec.policy.v1.ExceptionEntry
-	7,   // 189: cnspec.policy.v1.ExceptionDecision.outcome:type_name -> cnspec.policy.v1.ExceptionOutcome
-	23,  // 190: cnspec.policy.v1.ExceptionDecision.approvers:type_name -> cnspec.policy.v1.Author
-	109, // 191: cnspec.policy.v1.ExceptionDecisions.items:type_name -> cnspec.policy.v1.ExceptionDecision
-	107, // 192: cnspec.policy.v1.SubmitExceptionsReq.entries:type_name -> cnspec.policy.v1.ExceptionEntry
-	108, // 193: cnspec.policy.v1.SubmitExceptionsReq.sources:type_name -> cnspec.policy.v1.ExceptionSourceDeclaration
-	109, // 194: cnspec.policy.v1.SubmitExceptionsResp.decisions:type_name -> cnspec.policy.v1.ExceptionDecision
-	85,  // 195: cnspec.policy.v1.StoreResultsReq.scores:type_name -> cnspec.policy.v1.Score
-	173, // 196: cnspec.policy.v1.StoreResultsReq.data:type_name -> cnspec.policy.v1.StoreResultsReq.DataEntry
-	174, // 197: cnspec.policy.v1.StoreResultsReq.resources:type_name -> cnspec.policy.v1.StoreResultsReq.ResourcesEntry
-	87,  // 198: cnspec.policy.v1.StoreResultsReq.risks:type_name -> cnspec.policy.v1.ScoredRiskFactor
-	83,  // 199: cnspec.policy.v1.StoreResultsReq.cvssScores:type_name -> cnspec.policy.v1.Cvss
-	185, // 200: cnspec.policy.v1.ReportAssetScanFailedReq.error_detail:type_name -> mql.llx.ErrorDetail
-	8,   // 201: cnspec.policy.v1.ReportAssetActivityStartedReq.kind:type_name -> cnspec.policy.v1.AssetActivityKind
-	9,   // 202: cnspec.policy.v1.ReportAssetActivityStartedReq.trigger:type_name -> cnspec.policy.v1.AssetActivityTrigger
-	10,  // 203: cnspec.policy.v1.GetUploadURLReq.kind:type_name -> cnspec.policy.v1.UploadURLKind
-	119, // 204: cnspec.policy.v1.GetUploadURLResp.upload_url:type_name -> cnspec.policy.v1.UploadURL
-	175, // 205: cnspec.policy.v1.UploadURL.headers:type_name -> cnspec.policy.v1.UploadURL.HeadersEntry
-	186, // 206: cnspec.policy.v1.ReportUploadCompletedReq.details:type_name -> google.protobuf.Any
-	11,  // 207: cnspec.policy.v1.GetDownloadURLReq.kind:type_name -> cnspec.policy.v1.DownloadKind
-	123, // 208: cnspec.policy.v1.GetDownloadURLResp.download_url:type_name -> cnspec.policy.v1.DownloadURL
-	176, // 209: cnspec.policy.v1.DownloadURL.headers:type_name -> cnspec.policy.v1.DownloadURL.HeadersEntry
-	125, // 210: cnspec.policy.v1.ScanStatistics.metrics:type_name -> cnspec.policy.v1.Metric
-	187, // 211: cnspec.policy.v1.SynchronizeAssetsReq.list:type_name -> cnquery.providers.v1.Asset
-	177, // 212: cnspec.policy.v1.SynchronizeAssetsRespAssetDetail.annotations:type_name -> cnspec.policy.v1.SynchronizeAssetsRespAssetDetail.AnnotationsEntry
-	178, // 213: cnspec.policy.v1.SynchronizeAssetsResp.details:type_name -> cnspec.policy.v1.SynchronizeAssetsResp.DetailsEntry
-	133, // 214: cnspec.policy.v1.PurgeAssetsRequest.date_filter:type_name -> cnspec.policy.v1.DateFilter
-	179, // 215: cnspec.policy.v1.PurgeAssetsRequest.labels:type_name -> cnspec.policy.v1.PurgeAssetsRequest.LabelsEntry
-	13,  // 216: cnspec.policy.v1.DateFilter.comparison:type_name -> cnspec.policy.v1.Comparison
-	14,  // 217: cnspec.policy.v1.DateFilter.field:type_name -> cnspec.policy.v1.DateFilterField
-	180, // 218: cnspec.policy.v1.PurgeAssetsConfirmation.errors:type_name -> cnspec.policy.v1.PurgeAssetsConfirmation.ErrorsEntry
-	181, // 219: cnspec.policy.v1.RefreshAssetScoresRequest.labels:type_name -> cnspec.policy.v1.RefreshAssetScoresRequest.LabelsEntry
-	137, // 220: cnspec.policy.v1.RefreshAssetScoresResponse.refreshed:type_name -> cnspec.policy.v1.AssetRefreshResult
-	137, // 221: cnspec.policy.v1.RefreshAssetScoresResponse.missing:type_name -> cnspec.policy.v1.AssetRefreshResult
-	139, // 222: cnspec.policy.v1.Sources.items:type_name -> cnspec.policy.v1.Source
-	19,  // 223: cnspec.policy.v1.Source.vendor:type_name -> cnspec.policy.v1.Source.Vendor
-	31,  // 224: cnspec.policy.v1.Filters.ItemsEntry.value:type_name -> cnspec.policy.v1.Mquery
-	72,  // 225: cnspec.policy.v1.ExecutionJob.QueriesEntry.value:type_name -> cnspec.policy.v1.ExecutionQuery
-	77,  // 226: cnspec.policy.v1.CollectorJob.ReportingJobsEntry.value:type_name -> cnspec.policy.v1.ReportingJob
-	75,  // 227: cnspec.policy.v1.CollectorJob.ReportingQueriesEntry.value:type_name -> cnspec.policy.v1.StringArray
-	76,  // 228: cnspec.policy.v1.CollectorJob.DatapointsEntry.value:type_name -> cnspec.policy.v1.DataQueryInfo
-	75,  // 229: cnspec.policy.v1.CollectorJob.RiskMrnsEntry.value:type_name -> cnspec.policy.v1.StringArray
-	55,  // 230: cnspec.policy.v1.CollectorJob.RiskFactorsEntry.value:type_name -> cnspec.policy.v1.RiskFactor
-	74,  // 231: cnspec.policy.v1.CollectorJob.RiskDataQueriesEntry.value:type_name -> cnspec.policy.v1.RiskDataInfo
-	21,  // 232: cnspec.policy.v1.ReportingJob.ChildJobsEntry.value:type_name -> cnspec.policy.v1.Impact
-	85,  // 233: cnspec.policy.v1.Report.ScoresEntry.value:type_name -> cnspec.policy.v1.Score
-	188, // 234: cnspec.policy.v1.Report.DataEntry.value:type_name -> mql.llx.Result
-	83,  // 235: cnspec.policy.v1.Report.CvssScoresEntry.value:type_name -> cnspec.policy.v1.Cvss
-	187, // 236: cnspec.policy.v1.ReportCollection.AssetsEntry.value:type_name -> cnquery.providers.v1.Asset
-	78,  // 237: cnspec.policy.v1.ReportCollection.ReportsEntry.value:type_name -> cnspec.policy.v1.Report
-	70,  // 238: cnspec.policy.v1.ReportCollection.ResolvedPoliciesEntry.value:type_name -> cnspec.policy.v1.ResolvedPolicy
-	189, // 239: cnspec.policy.v1.ReportCollection.VulnReportsEntry.value:type_name -> mondoo.mvd.v1.VulnReport
-	185, // 240: cnspec.policy.v1.ReportCollection.ErrorDetailsEntry.value:type_name -> mql.llx.ErrorDetail
-	110, // 241: cnspec.policy.v1.ReportCollection.ExceptionDecisionsEntry.value:type_name -> cnspec.policy.v1.ExceptionDecisions
-	188, // 242: cnspec.policy.v1.ScoredRiskFactor.DataEntry.value:type_name -> mql.llx.Result
-	103, // 243: cnspec.policy.v1.PolicyMutationDelta.PolicyDeltasEntry.value:type_name -> cnspec.policy.v1.PolicyDelta
-	188, // 244: cnspec.policy.v1.StoreResultsReq.DataEntry.value:type_name -> mql.llx.Result
-	190, // 245: cnspec.policy.v1.StoreResultsReq.ResourcesEntry.value:type_name -> mql.llx.ResourceRecording
-	128, // 246: cnspec.policy.v1.SynchronizeAssetsResp.DetailsEntry.value:type_name -> cnspec.policy.v1.SynchronizeAssetsRespAssetDetail
-	43,  // 247: cnspec.policy.v1.PolicyHub.SetBundle:input_type -> cnspec.policy.v1.Bundle
-	43,  // 248: cnspec.policy.v1.PolicyHub.ValidateBundle:input_type -> cnspec.policy.v1.Bundle
-	96,  // 249: cnspec.policy.v1.PolicyHub.GetBundle:input_type -> cnspec.policy.v1.Mrn
-	96,  // 250: cnspec.policy.v1.PolicyHub.GetPolicy:input_type -> cnspec.policy.v1.Mrn
-	96,  // 251: cnspec.policy.v1.PolicyHub.DeletePolicy:input_type -> cnspec.policy.v1.Mrn
-	96,  // 252: cnspec.policy.v1.PolicyHub.GetPolicyFilters:input_type -> cnspec.policy.v1.Mrn
-	98,  // 253: cnspec.policy.v1.PolicyHub.List:input_type -> cnspec.policy.v1.ListReq
-	99,  // 254: cnspec.policy.v1.PolicyHub.DefaultPolicies:input_type -> cnspec.policy.v1.DefaultPoliciesReq
-	96,  // 255: cnspec.policy.v1.PolicyHub.GetFramework:input_type -> cnspec.policy.v1.Mrn
-	96,  // 256: cnspec.policy.v1.PolicyHub.DeleteFramework:input_type -> cnspec.policy.v1.Mrn
-	98,  // 257: cnspec.policy.v1.PolicyHub.ListFrameworks:input_type -> cnspec.policy.v1.ListReq
-	101, // 258: cnspec.policy.v1.PolicyResolver.Assign:input_type -> cnspec.policy.v1.PolicyAssignment
-	101, // 259: cnspec.policy.v1.PolicyResolver.Unassign:input_type -> cnspec.policy.v1.PolicyAssignment
-	35,  // 260: cnspec.policy.v1.PolicyResolver.SetProps:input_type -> cnspec.policy.v1.PropsReq
-	104, // 261: cnspec.policy.v1.PolicyResolver.Resolve:input_type -> cnspec.policy.v1.ResolveReq
-	105, // 262: cnspec.policy.v1.PolicyResolver.UpdateAssetJobs:input_type -> cnspec.policy.v1.UpdateAssetJobsReq
-	105, // 263: cnspec.policy.v1.PolicyResolver.ResolveAndUpdateJobs:input_type -> cnspec.policy.v1.UpdateAssetJobsReq
-	96,  // 264: cnspec.policy.v1.PolicyResolver.GetResolvedPolicy:input_type -> cnspec.policy.v1.Mrn
-	111, // 265: cnspec.policy.v1.PolicyResolver.SubmitExceptions:input_type -> cnspec.policy.v1.SubmitExceptionsReq
-	113, // 266: cnspec.policy.v1.PolicyResolver.StoreResults:input_type -> cnspec.policy.v1.StoreResultsReq
-	114, // 267: cnspec.policy.v1.PolicyResolver.ReportAssetScanFailed:input_type -> cnspec.policy.v1.ReportAssetScanFailedReq
-	115, // 268: cnspec.policy.v1.PolicyResolver.ReportAssetActivityStarted:input_type -> cnspec.policy.v1.ReportAssetActivityStartedReq
-	117, // 269: cnspec.policy.v1.PolicyResolver.GetUploadURL:input_type -> cnspec.policy.v1.GetUploadURLReq
-	120, // 270: cnspec.policy.v1.PolicyResolver.ReportUploadCompleted:input_type -> cnspec.policy.v1.ReportUploadCompletedReq
-	121, // 271: cnspec.policy.v1.PolicyResolver.GetDownloadURL:input_type -> cnspec.policy.v1.GetDownloadURLReq
-	126, // 272: cnspec.policy.v1.PolicyResolver.GetReport:input_type -> cnspec.policy.v1.EntityScoreReq
-	126, // 273: cnspec.policy.v1.PolicyResolver.GetFrameworkReport:input_type -> cnspec.policy.v1.EntityScoreReq
-	126, // 274: cnspec.policy.v1.PolicyResolver.GetScore:input_type -> cnspec.policy.v1.EntityScoreReq
-	191, // 275: cnspec.policy.v1.PolicyResolver.GetResourcesData:input_type -> mql.providers.v1.recording.EntityResourcesReq
-	127, // 276: cnspec.policy.v1.PolicyResolver.SynchronizeAssets:input_type -> cnspec.policy.v1.SynchronizeAssetsReq
-	132, // 277: cnspec.policy.v1.PolicyResolver.PurgeAssets:input_type -> cnspec.policy.v1.PurgeAssetsRequest
-	135, // 278: cnspec.policy.v1.PolicyResolver.RefreshAssetScores:input_type -> cnspec.policy.v1.RefreshAssetScoresRequest
-	130, // 279: cnspec.policy.v1.PolicyResolver.GetScanParameters:input_type -> cnspec.policy.v1.GetScanParametersReq
-	95,  // 280: cnspec.policy.v1.PolicyHub.SetBundle:output_type -> cnspec.policy.v1.Empty
-	95,  // 281: cnspec.policy.v1.PolicyHub.ValidateBundle:output_type -> cnspec.policy.v1.Empty
-	43,  // 282: cnspec.policy.v1.PolicyHub.GetBundle:output_type -> cnspec.policy.v1.Bundle
-	39,  // 283: cnspec.policy.v1.PolicyHub.GetPolicy:output_type -> cnspec.policy.v1.Policy
-	95,  // 284: cnspec.policy.v1.PolicyHub.DeletePolicy:output_type -> cnspec.policy.v1.Empty
-	97,  // 285: cnspec.policy.v1.PolicyHub.GetPolicyFilters:output_type -> cnspec.policy.v1.Mqueries
-	40,  // 286: cnspec.policy.v1.PolicyHub.List:output_type -> cnspec.policy.v1.Policies
-	100, // 287: cnspec.policy.v1.PolicyHub.DefaultPolicies:output_type -> cnspec.policy.v1.URLs
-	59,  // 288: cnspec.policy.v1.PolicyHub.GetFramework:output_type -> cnspec.policy.v1.Framework
-	95,  // 289: cnspec.policy.v1.PolicyHub.DeleteFramework:output_type -> cnspec.policy.v1.Empty
-	60,  // 290: cnspec.policy.v1.PolicyHub.ListFrameworks:output_type -> cnspec.policy.v1.Frameworks
-	95,  // 291: cnspec.policy.v1.PolicyResolver.Assign:output_type -> cnspec.policy.v1.Empty
-	95,  // 292: cnspec.policy.v1.PolicyResolver.Unassign:output_type -> cnspec.policy.v1.Empty
-	95,  // 293: cnspec.policy.v1.PolicyResolver.SetProps:output_type -> cnspec.policy.v1.Empty
-	70,  // 294: cnspec.policy.v1.PolicyResolver.Resolve:output_type -> cnspec.policy.v1.ResolvedPolicy
-	95,  // 295: cnspec.policy.v1.PolicyResolver.UpdateAssetJobs:output_type -> cnspec.policy.v1.Empty
-	70,  // 296: cnspec.policy.v1.PolicyResolver.ResolveAndUpdateJobs:output_type -> cnspec.policy.v1.ResolvedPolicy
-	70,  // 297: cnspec.policy.v1.PolicyResolver.GetResolvedPolicy:output_type -> cnspec.policy.v1.ResolvedPolicy
-	112, // 298: cnspec.policy.v1.PolicyResolver.SubmitExceptions:output_type -> cnspec.policy.v1.SubmitExceptionsResp
-	95,  // 299: cnspec.policy.v1.PolicyResolver.StoreResults:output_type -> cnspec.policy.v1.Empty
-	95,  // 300: cnspec.policy.v1.PolicyResolver.ReportAssetScanFailed:output_type -> cnspec.policy.v1.Empty
-	116, // 301: cnspec.policy.v1.PolicyResolver.ReportAssetActivityStarted:output_type -> cnspec.policy.v1.ReportAssetActivityStartedResp
-	118, // 302: cnspec.policy.v1.PolicyResolver.GetUploadURL:output_type -> cnspec.policy.v1.GetUploadURLResp
-	95,  // 303: cnspec.policy.v1.PolicyResolver.ReportUploadCompleted:output_type -> cnspec.policy.v1.Empty
-	122, // 304: cnspec.policy.v1.PolicyResolver.GetDownloadURL:output_type -> cnspec.policy.v1.GetDownloadURLResp
-	78,  // 305: cnspec.policy.v1.PolicyResolver.GetReport:output_type -> cnspec.policy.v1.Report
-	81,  // 306: cnspec.policy.v1.PolicyResolver.GetFrameworkReport:output_type -> cnspec.policy.v1.FrameworkReport
-	78,  // 307: cnspec.policy.v1.PolicyResolver.GetScore:output_type -> cnspec.policy.v1.Report
-	192, // 308: cnspec.policy.v1.PolicyResolver.GetResourcesData:output_type -> mql.providers.v1.recording.EntityResourcesRes
-	129, // 309: cnspec.policy.v1.PolicyResolver.SynchronizeAssets:output_type -> cnspec.policy.v1.SynchronizeAssetsResp
-	134, // 310: cnspec.policy.v1.PolicyResolver.PurgeAssets:output_type -> cnspec.policy.v1.PurgeAssetsConfirmation
-	136, // 311: cnspec.policy.v1.PolicyResolver.RefreshAssetScores:output_type -> cnspec.policy.v1.RefreshAssetScoresResponse
-	131, // 312: cnspec.policy.v1.PolicyResolver.GetScanParameters:output_type -> cnspec.policy.v1.ScanParameters
-	280, // [280:313] is the sub-list for method output_type
-	247, // [247:280] is the sub-list for method input_type
-	247, // [247:247] is the sub-list for extension type_name
-	247, // [247:247] is the sub-list for extension extendee
-	0,   // [0:247] is the sub-list for field type_name
+	157, // 3: cnspec.policy.v1.ObjectRef.tags:type_name -> cnspec.policy.v1.ObjectRef.TagsEntry
+	158, // 4: cnspec.policy.v1.TypedDoc.tags:type_name -> cnspec.policy.v1.TypedDoc.TagsEntry
+	29,  // 5: cnspec.policy.v1.Remediation.items:type_name -> cnspec.policy.v1.TypedDoc
+	31,  // 6: cnspec.policy.v1.Remediation.secrets:type_name -> cnspec.policy.v1.RemediationSecret
+	27,  // 7: cnspec.policy.v1.MqueryDocs.refs:type_name -> cnspec.policy.v1.MqueryRef
+	30,  // 8: cnspec.policy.v1.MqueryDocs.remediation:type_name -> cnspec.policy.v1.Remediation
+	159, // 9: cnspec.policy.v1.Filters.items:type_name -> cnspec.policy.v1.Filters.ItemsEntry
+	25,  // 10: cnspec.policy.v1.Property.for:type_name -> cnspec.policy.v1.ObjectRef
+	35,  // 11: cnspec.policy.v1.Property.prompt:type_name -> cnspec.policy.v1.PropertyPrompt
+	2,   // 12: cnspec.policy.v1.PropertyPrompt.kind:type_name -> cnspec.policy.v1.PropertyKind
+	36,  // 13: cnspec.policy.v1.PropertyPrompt.validation:type_name -> cnspec.policy.v1.PropertyValidation
+	37,  // 14: cnspec.policy.v1.PropertyPrompt.suggestions:type_name -> cnspec.policy.v1.PropertySuggestion
+	27,  // 15: cnspec.policy.v1.Mquery.refs:type_name -> cnspec.policy.v1.MqueryRef
+	32,  // 16: cnspec.policy.v1.Mquery.docs:type_name -> cnspec.policy.v1.MqueryDocs
+	24,  // 17: cnspec.policy.v1.Mquery.impact:type_name -> cnspec.policy.v1.Impact
+	160, // 18: cnspec.policy.v1.Mquery.tags:type_name -> cnspec.policy.v1.Mquery.TagsEntry
+	33,  // 19: cnspec.policy.v1.Mquery.filters:type_name -> cnspec.policy.v1.Filters
+	34,  // 20: cnspec.policy.v1.Mquery.props:type_name -> cnspec.policy.v1.Property
+	25,  // 21: cnspec.policy.v1.Mquery.variants:type_name -> cnspec.policy.v1.ObjectRef
+	0,   // 22: cnspec.policy.v1.Mquery.action:type_name -> cnspec.policy.v1.Action
+	38,  // 23: cnspec.policy.v1.QueryGroup.queries:type_name -> cnspec.policy.v1.Mquery
+	33,  // 24: cnspec.policy.v1.QueryGroup.filters:type_name -> cnspec.policy.v1.Filters
+	38,  // 25: cnspec.policy.v1.QueryPack.queries:type_name -> cnspec.policy.v1.Mquery
+	40,  // 26: cnspec.policy.v1.QueryPack.groups:type_name -> cnspec.policy.v1.QueryGroup
+	34,  // 27: cnspec.policy.v1.QueryPack.props:type_name -> cnspec.policy.v1.Property
+	33,  // 28: cnspec.policy.v1.QueryPack.computed_filters:type_name -> cnspec.policy.v1.Filters
+	33,  // 29: cnspec.policy.v1.QueryPack.filters:type_name -> cnspec.policy.v1.Filters
+	48,  // 30: cnspec.policy.v1.QueryPack.require:type_name -> cnspec.policy.v1.Requirement
+	39,  // 31: cnspec.policy.v1.QueryPack.docs:type_name -> cnspec.policy.v1.QueryPackDocs
+	26,  // 32: cnspec.policy.v1.QueryPack.authors:type_name -> cnspec.policy.v1.Author
+	161, // 33: cnspec.policy.v1.QueryPack.tags:type_name -> cnspec.policy.v1.QueryPack.TagsEntry
+	34,  // 34: cnspec.policy.v1.PropsReq.props:type_name -> cnspec.policy.v1.Property
+	45,  // 35: cnspec.policy.v1.PolicyGroup.policies:type_name -> cnspec.policy.v1.PolicyRef
+	38,  // 36: cnspec.policy.v1.PolicyGroup.checks:type_name -> cnspec.policy.v1.Mquery
+	38,  // 37: cnspec.policy.v1.PolicyGroup.queries:type_name -> cnspec.policy.v1.Mquery
+	3,   // 38: cnspec.policy.v1.PolicyGroup.type:type_name -> cnspec.policy.v1.GroupType
+	33,  // 39: cnspec.policy.v1.PolicyGroup.filters:type_name -> cnspec.policy.v1.Filters
+	44,  // 40: cnspec.policy.v1.PolicyGroup.valid:type_name -> cnspec.policy.v1.Validity
+	64,  // 41: cnspec.policy.v1.PolicyGroup.docs:type_name -> cnspec.policy.v1.PolicyGroupDocs
+	26,  // 42: cnspec.policy.v1.PolicyGroup.authors:type_name -> cnspec.policy.v1.Author
+	26,  // 43: cnspec.policy.v1.PolicyGroup.reviewers:type_name -> cnspec.policy.v1.Author
+	5,   // 44: cnspec.policy.v1.PolicyGroup.review_status:type_name -> cnspec.policy.v1.ReviewStatus
+	28,  // 45: cnspec.policy.v1.Validity.from:type_name -> cnspec.policy.v1.HumanTime
+	28,  // 46: cnspec.policy.v1.Validity.until:type_name -> cnspec.policy.v1.HumanTime
+	0,   // 47: cnspec.policy.v1.PolicyRef.action:type_name -> cnspec.policy.v1.Action
+	24,  // 48: cnspec.policy.v1.PolicyRef.impact:type_name -> cnspec.policy.v1.Impact
+	1,   // 49: cnspec.policy.v1.PolicyRef.scoring_system:type_name -> cnspec.policy.v1.ScoringSystem
+	43,  // 50: cnspec.policy.v1.Policy.groups:type_name -> cnspec.policy.v1.PolicyGroup
+	65,  // 51: cnspec.policy.v1.Policy.docs:type_name -> cnspec.policy.v1.PolicyDocs
+	1,   // 52: cnspec.policy.v1.Policy.scoring_system:type_name -> cnspec.policy.v1.ScoringSystem
+	26,  // 53: cnspec.policy.v1.Policy.authors:type_name -> cnspec.policy.v1.Author
+	162, // 54: cnspec.policy.v1.Policy.tags:type_name -> cnspec.policy.v1.Policy.TagsEntry
+	34,  // 55: cnspec.policy.v1.Policy.props:type_name -> cnspec.policy.v1.Property
+	62,  // 56: cnspec.policy.v1.Policy.risk_factors:type_name -> cnspec.policy.v1.RiskFactor
+	48,  // 57: cnspec.policy.v1.Policy.require:type_name -> cnspec.policy.v1.Requirement
+	33,  // 58: cnspec.policy.v1.Policy.computed_filters:type_name -> cnspec.policy.v1.Filters
+	49,  // 59: cnspec.policy.v1.Policy.query_counts:type_name -> cnspec.policy.v1.QueryCounts
+	46,  // 60: cnspec.policy.v1.Policies.items:type_name -> cnspec.policy.v1.Policy
+	46,  // 61: cnspec.policy.v1.Bundle.policies:type_name -> cnspec.policy.v1.Policy
+	41,  // 62: cnspec.policy.v1.Bundle.packs:type_name -> cnspec.policy.v1.QueryPack
+	34,  // 63: cnspec.policy.v1.Bundle.props:type_name -> cnspec.policy.v1.Property
+	38,  // 64: cnspec.policy.v1.Bundle.queries:type_name -> cnspec.policy.v1.Mquery
+	66,  // 65: cnspec.policy.v1.Bundle.frameworks:type_name -> cnspec.policy.v1.Framework
+	72,  // 66: cnspec.policy.v1.Bundle.framework_maps:type_name -> cnspec.policy.v1.FrameworkMap
+	65,  // 67: cnspec.policy.v1.Bundle.docs:type_name -> cnspec.policy.v1.PolicyDocs
+	52,  // 68: cnspec.policy.v1.Bundle.migration_groups:type_name -> cnspec.policy.v1.MigrationGroup
+	56,  // 69: cnspec.policy.v1.MigrationGroup.migrations:type_name -> cnspec.policy.v1.Migration
+	53,  // 70: cnspec.policy.v1.MigrationGroup.conditions:type_name -> cnspec.policy.v1.MigrationConditions
+	55,  // 71: cnspec.policy.v1.MigrationGroup.stages:type_name -> cnspec.policy.v1.MigrationStage
+	27,  // 72: cnspec.policy.v1.MigrationGroup.refs:type_name -> cnspec.policy.v1.MqueryRef
+	54,  // 73: cnspec.policy.v1.MigrationGroup.metadata:type_name -> cnspec.policy.v1.MigrationMetadata
+	51,  // 74: cnspec.policy.v1.MigrationConditions.source_policy:type_name -> cnspec.policy.v1.MigrationPolicyRef
+	51,  // 75: cnspec.policy.v1.MigrationConditions.target_policy:type_name -> cnspec.policy.v1.MigrationPolicyRef
+	200, // 76: cnspec.policy.v1.MigrationMetadata.created_at:type_name -> google.protobuf.Timestamp
+	163, // 77: cnspec.policy.v1.MigrationMetadata.labels:type_name -> cnspec.policy.v1.MigrationMetadata.LabelsEntry
+	56,  // 78: cnspec.policy.v1.MigrationStage.query_migrations:type_name -> cnspec.policy.v1.Migration
+	56,  // 79: cnspec.policy.v1.MigrationStage.policy_migrations:type_name -> cnspec.policy.v1.Migration
+	57,  // 80: cnspec.policy.v1.Migration.source:type_name -> cnspec.policy.v1.MigrationSource
+	58,  // 81: cnspec.policy.v1.Migration.target:type_name -> cnspec.policy.v1.MigrationTarget
+	17,  // 82: cnspec.policy.v1.Migration.action:type_name -> cnspec.policy.v1.Migration.Action
+	18,  // 83: cnspec.policy.v1.Migration.reason:type_name -> cnspec.policy.v1.Migration.Reason
+	27,  // 84: cnspec.policy.v1.Migration.refs:type_name -> cnspec.policy.v1.MqueryRef
+	63,  // 85: cnspec.policy.v1.RiskFactor.docs:type_name -> cnspec.policy.v1.RiskFactorDocs
+	33,  // 86: cnspec.policy.v1.RiskFactor.filters:type_name -> cnspec.policy.v1.Filters
+	38,  // 87: cnspec.policy.v1.RiskFactor.checks:type_name -> cnspec.policy.v1.Mquery
+	38,  // 88: cnspec.policy.v1.RiskFactor.queries:type_name -> cnspec.policy.v1.Mquery
+	4,   // 89: cnspec.policy.v1.RiskFactor.scope:type_name -> cnspec.policy.v1.ScopeType
+	61,  // 90: cnspec.policy.v1.RiskFactor.magnitude:type_name -> cnspec.policy.v1.RiskMagnitude
+	59,  // 91: cnspec.policy.v1.RiskFactor.software:type_name -> cnspec.policy.v1.SoftwareSelector
+	60,  // 92: cnspec.policy.v1.RiskFactor.resources:type_name -> cnspec.policy.v1.ResourceSelector
+	0,   // 93: cnspec.policy.v1.RiskFactor.action:type_name -> cnspec.policy.v1.Action
+	164, // 94: cnspec.policy.v1.RiskFactor.tags:type_name -> cnspec.policy.v1.RiskFactor.TagsEntry
+	68,  // 95: cnspec.policy.v1.Framework.groups:type_name -> cnspec.policy.v1.FrameworkGroup
+	65,  // 96: cnspec.policy.v1.Framework.docs:type_name -> cnspec.policy.v1.PolicyDocs
+	26,  // 97: cnspec.policy.v1.Framework.authors:type_name -> cnspec.policy.v1.Author
+	165, // 98: cnspec.policy.v1.Framework.tags:type_name -> cnspec.policy.v1.Framework.TagsEntry
+	69,  // 99: cnspec.policy.v1.Framework.dependencies:type_name -> cnspec.policy.v1.FrameworkRef
+	72,  // 100: cnspec.policy.v1.Framework.framework_maps:type_name -> cnspec.policy.v1.FrameworkMap
+	66,  // 101: cnspec.policy.v1.Frameworks.items:type_name -> cnspec.policy.v1.Framework
+	71,  // 102: cnspec.policy.v1.FrameworkGroup.controls:type_name -> cnspec.policy.v1.Control
+	3,   // 103: cnspec.policy.v1.FrameworkGroup.type:type_name -> cnspec.policy.v1.GroupType
+	64,  // 104: cnspec.policy.v1.FrameworkGroup.docs:type_name -> cnspec.policy.v1.PolicyGroupDocs
+	26,  // 105: cnspec.policy.v1.FrameworkGroup.authors:type_name -> cnspec.policy.v1.Author
+	26,  // 106: cnspec.policy.v1.FrameworkGroup.reviewers:type_name -> cnspec.policy.v1.Author
+	5,   // 107: cnspec.policy.v1.FrameworkGroup.review_status:type_name -> cnspec.policy.v1.ReviewStatus
+	0,   // 108: cnspec.policy.v1.FrameworkRef.action:type_name -> cnspec.policy.v1.Action
+	38,  // 109: cnspec.policy.v1.Evidence.checks:type_name -> cnspec.policy.v1.Mquery
+	38,  // 110: cnspec.policy.v1.Evidence.queries:type_name -> cnspec.policy.v1.Mquery
+	75,  // 111: cnspec.policy.v1.Evidence.controls:type_name -> cnspec.policy.v1.ControlRef
+	74,  // 112: cnspec.policy.v1.Control.docs:type_name -> cnspec.policy.v1.ControlDocs
+	166, // 113: cnspec.policy.v1.Control.tags:type_name -> cnspec.policy.v1.Control.TagsEntry
+	0,   // 114: cnspec.policy.v1.Control.action:type_name -> cnspec.policy.v1.Action
+	70,  // 115: cnspec.policy.v1.Control.evidence:type_name -> cnspec.policy.v1.Evidence
+	25,  // 116: cnspec.policy.v1.FrameworkMap.framework_dependencies:type_name -> cnspec.policy.v1.ObjectRef
+	25,  // 117: cnspec.policy.v1.FrameworkMap.policy_dependencies:type_name -> cnspec.policy.v1.ObjectRef
+	25,  // 118: cnspec.policy.v1.FrameworkMap.query_pack_dependencies:type_name -> cnspec.policy.v1.ObjectRef
+	73,  // 119: cnspec.policy.v1.FrameworkMap.controls:type_name -> cnspec.policy.v1.ControlMap
+	25,  // 120: cnspec.policy.v1.FrameworkMap.framework_owner:type_name -> cnspec.policy.v1.ObjectRef
+	75,  // 121: cnspec.policy.v1.ControlMap.checks:type_name -> cnspec.policy.v1.ControlRef
+	75,  // 122: cnspec.policy.v1.ControlMap.policies:type_name -> cnspec.policy.v1.ControlRef
+	75,  // 123: cnspec.policy.v1.ControlMap.controls:type_name -> cnspec.policy.v1.ControlRef
+	75,  // 124: cnspec.policy.v1.ControlMap.queries:type_name -> cnspec.policy.v1.ControlRef
+	27,  // 125: cnspec.policy.v1.ControlDocs.refs:type_name -> cnspec.policy.v1.MqueryRef
+	0,   // 126: cnspec.policy.v1.ControlRef.action:type_name -> cnspec.policy.v1.Action
+	201, // 127: cnspec.policy.v1.Asset.platform:type_name -> cnquery.providers.v1.Platform
+	78,  // 128: cnspec.policy.v1.ResolvedPolicy.execution_job:type_name -> cnspec.policy.v1.ExecutionJob
+	80,  // 129: cnspec.policy.v1.ResolvedPolicy.collector_job:type_name -> cnspec.policy.v1.CollectorJob
+	38,  // 130: cnspec.policy.v1.ResolvedPolicy.filters:type_name -> cnspec.policy.v1.Mquery
+	6,   // 131: cnspec.policy.v1.ResolvedPolicy.features:type_name -> cnspec.policy.v1.ServerFeature
+	167, // 132: cnspec.policy.v1.ExecutionJob.queries:type_name -> cnspec.policy.v1.ExecutionJob.QueriesEntry
+	168, // 133: cnspec.policy.v1.ExecutionQuery.properties:type_name -> cnspec.policy.v1.ExecutionQuery.PropertiesEntry
+	202, // 134: cnspec.policy.v1.ExecutionQuery.code:type_name -> mql.llx.CodeBundle
+	169, // 135: cnspec.policy.v1.CollectorJob.reporting_jobs:type_name -> cnspec.policy.v1.CollectorJob.ReportingJobsEntry
+	170, // 136: cnspec.policy.v1.CollectorJob.reporting_queries:type_name -> cnspec.policy.v1.CollectorJob.ReportingQueriesEntry
+	171, // 137: cnspec.policy.v1.CollectorJob.datapoints:type_name -> cnspec.policy.v1.CollectorJob.DatapointsEntry
+	172, // 138: cnspec.policy.v1.CollectorJob.risk_mrns:type_name -> cnspec.policy.v1.CollectorJob.RiskMrnsEntry
+	173, // 139: cnspec.policy.v1.CollectorJob.risk_factors:type_name -> cnspec.policy.v1.CollectorJob.RiskFactorsEntry
+	174, // 140: cnspec.policy.v1.CollectorJob.risk_data_queries:type_name -> cnspec.policy.v1.CollectorJob.RiskDataQueriesEntry
+	175, // 141: cnspec.policy.v1.RiskDataInfo.datapoint_checksums:type_name -> cnspec.policy.v1.RiskDataInfo.DatapointChecksumsEntry
+	1,   // 142: cnspec.policy.v1.ReportingJob.scoring_system:type_name -> cnspec.policy.v1.ScoringSystem
+	176, // 143: cnspec.policy.v1.ReportingJob.datapoints:type_name -> cnspec.policy.v1.ReportingJob.DatapointsEntry
+	177, // 144: cnspec.policy.v1.ReportingJob.child_jobs:type_name -> cnspec.policy.v1.ReportingJob.ChildJobsEntry
+	19,  // 145: cnspec.policy.v1.ReportingJob.type:type_name -> cnspec.policy.v1.ReportingJob.Type
+	92,  // 146: cnspec.policy.v1.Report.score:type_name -> cnspec.policy.v1.Score
+	178, // 147: cnspec.policy.v1.Report.scores:type_name -> cnspec.policy.v1.Report.ScoresEntry
+	179, // 148: cnspec.policy.v1.Report.data:type_name -> cnspec.policy.v1.Report.DataEntry
+	98,  // 149: cnspec.policy.v1.Report.stats:type_name -> cnspec.policy.v1.Stats
+	95,  // 150: cnspec.policy.v1.Report.risks:type_name -> cnspec.policy.v1.ScoredRiskFactors
+	98,  // 151: cnspec.policy.v1.Report.ignored_stats:type_name -> cnspec.policy.v1.Stats
+	90,  // 152: cnspec.policy.v1.Report.cvss_score:type_name -> cnspec.policy.v1.Cvss
+	180, // 153: cnspec.policy.v1.Report.cvss_scores:type_name -> cnspec.policy.v1.Report.CvssScoresEntry
+	91,  // 154: cnspec.policy.v1.Report.cvss_stats:type_name -> cnspec.policy.v1.CvssStats
+	85,  // 155: cnspec.policy.v1.Reports.reports:type_name -> cnspec.policy.v1.Report
+	181, // 156: cnspec.policy.v1.ReportCollection.assets:type_name -> cnspec.policy.v1.ReportCollection.AssetsEntry
+	50,  // 157: cnspec.policy.v1.ReportCollection.bundle:type_name -> cnspec.policy.v1.Bundle
+	182, // 158: cnspec.policy.v1.ReportCollection.reports:type_name -> cnspec.policy.v1.ReportCollection.ReportsEntry
+	183, // 159: cnspec.policy.v1.ReportCollection.errors:type_name -> cnspec.policy.v1.ReportCollection.ErrorsEntry
+	184, // 160: cnspec.policy.v1.ReportCollection.resolved_policies:type_name -> cnspec.policy.v1.ReportCollection.ResolvedPoliciesEntry
+	185, // 161: cnspec.policy.v1.ReportCollection.vuln_reports:type_name -> cnspec.policy.v1.ReportCollection.VulnReportsEntry
+	186, // 162: cnspec.policy.v1.ReportCollection.error_details:type_name -> cnspec.policy.v1.ReportCollection.ErrorDetailsEntry
+	187, // 163: cnspec.policy.v1.ReportCollection.exception_decisions:type_name -> cnspec.policy.v1.ReportCollection.ExceptionDecisionsEntry
+	188, // 164: cnspec.policy.v1.ReportCollection.vuln_assessments:type_name -> cnspec.policy.v1.ReportCollection.VulnAssessmentsEntry
+	89,  // 165: cnspec.policy.v1.FrameworkReport.score:type_name -> cnspec.policy.v1.ControlScore
+	89,  // 166: cnspec.policy.v1.FrameworkReport.controls:type_name -> cnspec.policy.v1.ControlScore
+	89,  // 167: cnspec.policy.v1.ControlScore.assets:type_name -> cnspec.policy.v1.ControlScore
+	99,  // 168: cnspec.policy.v1.ControlScore.scores:type_name -> cnspec.policy.v1.ScoreDistribution
+	95,  // 169: cnspec.policy.v1.Score.risk_factors:type_name -> cnspec.policy.v1.ScoredRiskFactors
+	156, // 170: cnspec.policy.v1.Score.source:type_name -> cnspec.policy.v1.Source
+	155, // 171: cnspec.policy.v1.Score.sources:type_name -> cnspec.policy.v1.Sources
+	203, // 172: cnspec.policy.v1.Score.error_details:type_name -> mql.llx.ErrorDetail
+	189, // 173: cnspec.policy.v1.ScoredRiskFactor.data:type_name -> cnspec.policy.v1.ScoredRiskFactor.DataEntry
+	94,  // 174: cnspec.policy.v1.ScoredRiskFactors.items:type_name -> cnspec.policy.v1.ScoredRiskFactor
+	96,  // 175: cnspec.policy.v1.RiskFactorsStats.items:type_name -> cnspec.policy.v1.RiskFactorStats
+	99,  // 176: cnspec.policy.v1.Stats.failed:type_name -> cnspec.policy.v1.ScoreDistribution
+	99,  // 177: cnspec.policy.v1.Stats.passed:type_name -> cnspec.policy.v1.ScoreDistribution
+	99,  // 178: cnspec.policy.v1.Stats.errors:type_name -> cnspec.policy.v1.ScoreDistribution
+	100, // 179: cnspec.policy.v1.AssetFindingsStats.score_stats:type_name -> cnspec.policy.v1.ScoreStats
+	97,  // 180: cnspec.policy.v1.AssetFindingsStats.risk_factors:type_name -> cnspec.policy.v1.RiskFactorsStats
+	38,  // 181: cnspec.policy.v1.Mqueries.items:type_name -> cnspec.policy.v1.Mquery
+	38,  // 182: cnspec.policy.v1.GetPolicyFiltersV2Resp.filters:type_name -> cnspec.policy.v1.Mquery
+	107, // 183: cnspec.policy.v1.GetPolicyFiltersV2Resp.dependencies:type_name -> cnspec.policy.v1.FilterDependency
+	0,   // 184: cnspec.policy.v1.PolicyAssignment.action:type_name -> cnspec.policy.v1.Action
+	1,   // 185: cnspec.policy.v1.PolicyAssignment.scoring_system:type_name -> cnspec.policy.v1.ScoringSystem
+	190, // 186: cnspec.policy.v1.PolicyMutationDelta.policy_deltas:type_name -> cnspec.policy.v1.PolicyMutationDelta.PolicyDeltasEntry
+	0,   // 187: cnspec.policy.v1.PolicyMutationDelta.action:type_name -> cnspec.policy.v1.Action
+	20,  // 188: cnspec.policy.v1.PolicyDelta.action:type_name -> cnspec.policy.v1.PolicyDelta.PolicyAssignmentActionType
+	1,   // 189: cnspec.policy.v1.PolicyDelta.scoring_system:type_name -> cnspec.policy.v1.ScoringSystem
+	38,  // 190: cnspec.policy.v1.ResolveReq.asset_filters:type_name -> cnspec.policy.v1.Mquery
+	38,  // 191: cnspec.policy.v1.UpdateAssetJobsReq.asset_filters:type_name -> cnspec.policy.v1.Mquery
+	7,   // 192: cnspec.policy.v1.ExceptionEntry.action:type_name -> cnspec.policy.v1.ExceptionAction
+	28,  // 193: cnspec.policy.v1.ExceptionEntry.valid_until:type_name -> cnspec.policy.v1.HumanTime
+	116, // 194: cnspec.policy.v1.ExceptionEntry.source:type_name -> cnspec.policy.v1.ExceptionSource
+	116, // 195: cnspec.policy.v1.ExceptionSourceDeclaration.source:type_name -> cnspec.policy.v1.ExceptionSource
+	117, // 196: cnspec.policy.v1.ExceptionDecision.entry:type_name -> cnspec.policy.v1.ExceptionEntry
+	8,   // 197: cnspec.policy.v1.ExceptionDecision.outcome:type_name -> cnspec.policy.v1.ExceptionOutcome
+	26,  // 198: cnspec.policy.v1.ExceptionDecision.approvers:type_name -> cnspec.policy.v1.Author
+	119, // 199: cnspec.policy.v1.ExceptionDecisions.items:type_name -> cnspec.policy.v1.ExceptionDecision
+	117, // 200: cnspec.policy.v1.SubmitExceptionsReq.entries:type_name -> cnspec.policy.v1.ExceptionEntry
+	118, // 201: cnspec.policy.v1.SubmitExceptionsReq.sources:type_name -> cnspec.policy.v1.ExceptionSourceDeclaration
+	119, // 202: cnspec.policy.v1.SubmitExceptionsResp.decisions:type_name -> cnspec.policy.v1.ExceptionDecision
+	92,  // 203: cnspec.policy.v1.StoreResultsReq.scores:type_name -> cnspec.policy.v1.Score
+	191, // 204: cnspec.policy.v1.StoreResultsReq.data:type_name -> cnspec.policy.v1.StoreResultsReq.DataEntry
+	192, // 205: cnspec.policy.v1.StoreResultsReq.resources:type_name -> cnspec.policy.v1.StoreResultsReq.ResourcesEntry
+	94,  // 206: cnspec.policy.v1.StoreResultsReq.risks:type_name -> cnspec.policy.v1.ScoredRiskFactor
+	90,  // 207: cnspec.policy.v1.StoreResultsReq.cvssScores:type_name -> cnspec.policy.v1.Cvss
+	203, // 208: cnspec.policy.v1.ReportAssetScanFailedReq.error_detail:type_name -> mql.llx.ErrorDetail
+	9,   // 209: cnspec.policy.v1.ReportAssetActivityStartedReq.kind:type_name -> cnspec.policy.v1.AssetActivityKind
+	10,  // 210: cnspec.policy.v1.ReportAssetActivityStartedReq.trigger:type_name -> cnspec.policy.v1.AssetActivityTrigger
+	11,  // 211: cnspec.policy.v1.GetUploadURLReq.kind:type_name -> cnspec.policy.v1.UploadURLKind
+	129, // 212: cnspec.policy.v1.GetUploadURLResp.upload_url:type_name -> cnspec.policy.v1.UploadURL
+	193, // 213: cnspec.policy.v1.UploadURL.headers:type_name -> cnspec.policy.v1.UploadURL.HeadersEntry
+	204, // 214: cnspec.policy.v1.ReportUploadCompletedReq.details:type_name -> google.protobuf.Any
+	201, // 215: cnspec.policy.v1.GetUploadVulnResultReq.platform:type_name -> cnquery.providers.v1.Platform
+	12,  // 216: cnspec.policy.v1.GetUploadVulnResultResp.state:type_name -> cnspec.policy.v1.VulnResultState
+	205, // 217: cnspec.policy.v1.GetUploadVulnResultResp.report:type_name -> mondoo.mvd.v1.VulnReport
+	206, // 218: cnspec.policy.v1.GetUploadVulnResultResp.estimated_wait:type_name -> google.protobuf.Duration
+	12,  // 219: cnspec.policy.v1.VulnAssessment.state:type_name -> cnspec.policy.v1.VulnResultState
+	206, // 220: cnspec.policy.v1.VulnAssessment.estimated_wait:type_name -> google.protobuf.Duration
+	13,  // 221: cnspec.policy.v1.GetDownloadURLReq.kind:type_name -> cnspec.policy.v1.DownloadKind
+	136, // 222: cnspec.policy.v1.GetDownloadURLResp.download_url:type_name -> cnspec.policy.v1.DownloadURL
+	194, // 223: cnspec.policy.v1.DownloadURL.headers:type_name -> cnspec.policy.v1.DownloadURL.HeadersEntry
+	138, // 224: cnspec.policy.v1.ScanStatistics.metrics:type_name -> cnspec.policy.v1.Metric
+	207, // 225: cnspec.policy.v1.SynchronizeAssetsReq.list:type_name -> cnquery.providers.v1.Asset
+	195, // 226: cnspec.policy.v1.SynchronizeAssetsRespAssetDetail.annotations:type_name -> cnspec.policy.v1.SynchronizeAssetsRespAssetDetail.AnnotationsEntry
+	142, // 227: cnspec.policy.v1.SynchronizeAssetsRespAssetDetail.rejected_annotations:type_name -> cnspec.policy.v1.RejectedAnnotation
+	12,  // 228: cnspec.policy.v1.SynchronizeAssetsRespAssetDetail.vuln_result:type_name -> cnspec.policy.v1.VulnResultState
+	196, // 229: cnspec.policy.v1.SynchronizeAssetsResp.details:type_name -> cnspec.policy.v1.SynchronizeAssetsResp.DetailsEntry
+	207, // 230: cnspec.policy.v1.ClaimAssetsReq.list:type_name -> cnquery.providers.v1.Asset
+	21,  // 231: cnspec.policy.v1.ClaimAssetVerdict.action:type_name -> cnspec.policy.v1.ClaimAssetVerdict.Action
+	145, // 232: cnspec.policy.v1.ClaimAssetsResp.verdicts:type_name -> cnspec.policy.v1.ClaimAssetVerdict
+	150, // 233: cnspec.policy.v1.PurgeAssetsRequest.date_filter:type_name -> cnspec.policy.v1.DateFilter
+	197, // 234: cnspec.policy.v1.PurgeAssetsRequest.labels:type_name -> cnspec.policy.v1.PurgeAssetsRequest.LabelsEntry
+	15,  // 235: cnspec.policy.v1.DateFilter.comparison:type_name -> cnspec.policy.v1.Comparison
+	16,  // 236: cnspec.policy.v1.DateFilter.field:type_name -> cnspec.policy.v1.DateFilterField
+	198, // 237: cnspec.policy.v1.PurgeAssetsConfirmation.errors:type_name -> cnspec.policy.v1.PurgeAssetsConfirmation.ErrorsEntry
+	199, // 238: cnspec.policy.v1.RefreshAssetScoresRequest.labels:type_name -> cnspec.policy.v1.RefreshAssetScoresRequest.LabelsEntry
+	154, // 239: cnspec.policy.v1.RefreshAssetScoresResponse.refreshed:type_name -> cnspec.policy.v1.AssetRefreshResult
+	154, // 240: cnspec.policy.v1.RefreshAssetScoresResponse.missing:type_name -> cnspec.policy.v1.AssetRefreshResult
+	156, // 241: cnspec.policy.v1.Sources.items:type_name -> cnspec.policy.v1.Source
+	22,  // 242: cnspec.policy.v1.Source.vendor:type_name -> cnspec.policy.v1.Source.Vendor
+	38,  // 243: cnspec.policy.v1.Filters.ItemsEntry.value:type_name -> cnspec.policy.v1.Mquery
+	79,  // 244: cnspec.policy.v1.ExecutionJob.QueriesEntry.value:type_name -> cnspec.policy.v1.ExecutionQuery
+	84,  // 245: cnspec.policy.v1.CollectorJob.ReportingJobsEntry.value:type_name -> cnspec.policy.v1.ReportingJob
+	82,  // 246: cnspec.policy.v1.CollectorJob.ReportingQueriesEntry.value:type_name -> cnspec.policy.v1.StringArray
+	83,  // 247: cnspec.policy.v1.CollectorJob.DatapointsEntry.value:type_name -> cnspec.policy.v1.DataQueryInfo
+	82,  // 248: cnspec.policy.v1.CollectorJob.RiskMrnsEntry.value:type_name -> cnspec.policy.v1.StringArray
+	62,  // 249: cnspec.policy.v1.CollectorJob.RiskFactorsEntry.value:type_name -> cnspec.policy.v1.RiskFactor
+	81,  // 250: cnspec.policy.v1.CollectorJob.RiskDataQueriesEntry.value:type_name -> cnspec.policy.v1.RiskDataInfo
+	24,  // 251: cnspec.policy.v1.ReportingJob.ChildJobsEntry.value:type_name -> cnspec.policy.v1.Impact
+	92,  // 252: cnspec.policy.v1.Report.ScoresEntry.value:type_name -> cnspec.policy.v1.Score
+	208, // 253: cnspec.policy.v1.Report.DataEntry.value:type_name -> mql.llx.Result
+	90,  // 254: cnspec.policy.v1.Report.CvssScoresEntry.value:type_name -> cnspec.policy.v1.Cvss
+	207, // 255: cnspec.policy.v1.ReportCollection.AssetsEntry.value:type_name -> cnquery.providers.v1.Asset
+	85,  // 256: cnspec.policy.v1.ReportCollection.ReportsEntry.value:type_name -> cnspec.policy.v1.Report
+	77,  // 257: cnspec.policy.v1.ReportCollection.ResolvedPoliciesEntry.value:type_name -> cnspec.policy.v1.ResolvedPolicy
+	205, // 258: cnspec.policy.v1.ReportCollection.VulnReportsEntry.value:type_name -> mondoo.mvd.v1.VulnReport
+	203, // 259: cnspec.policy.v1.ReportCollection.ErrorDetailsEntry.value:type_name -> mql.llx.ErrorDetail
+	120, // 260: cnspec.policy.v1.ReportCollection.ExceptionDecisionsEntry.value:type_name -> cnspec.policy.v1.ExceptionDecisions
+	133, // 261: cnspec.policy.v1.ReportCollection.VulnAssessmentsEntry.value:type_name -> cnspec.policy.v1.VulnAssessment
+	208, // 262: cnspec.policy.v1.ScoredRiskFactor.DataEntry.value:type_name -> mql.llx.Result
+	113, // 263: cnspec.policy.v1.PolicyMutationDelta.PolicyDeltasEntry.value:type_name -> cnspec.policy.v1.PolicyDelta
+	208, // 264: cnspec.policy.v1.StoreResultsReq.DataEntry.value:type_name -> mql.llx.Result
+	209, // 265: cnspec.policy.v1.StoreResultsReq.ResourcesEntry.value:type_name -> mql.llx.ResourceRecording
+	141, // 266: cnspec.policy.v1.SynchronizeAssetsResp.DetailsEntry.value:type_name -> cnspec.policy.v1.SynchronizeAssetsRespAssetDetail
+	50,  // 267: cnspec.policy.v1.PolicyHub.SetBundle:input_type -> cnspec.policy.v1.Bundle
+	50,  // 268: cnspec.policy.v1.PolicyHub.ValidateBundle:input_type -> cnspec.policy.v1.Bundle
+	103, // 269: cnspec.policy.v1.PolicyHub.GetBundle:input_type -> cnspec.policy.v1.Mrn
+	103, // 270: cnspec.policy.v1.PolicyHub.GetPolicy:input_type -> cnspec.policy.v1.Mrn
+	103, // 271: cnspec.policy.v1.PolicyHub.DeletePolicy:input_type -> cnspec.policy.v1.Mrn
+	103, // 272: cnspec.policy.v1.PolicyHub.GetPolicyFilters:input_type -> cnspec.policy.v1.Mrn
+	105, // 273: cnspec.policy.v1.PolicyHub.GetPolicyFiltersV2:input_type -> cnspec.policy.v1.GetPolicyFiltersV2Req
+	108, // 274: cnspec.policy.v1.PolicyHub.List:input_type -> cnspec.policy.v1.ListReq
+	109, // 275: cnspec.policy.v1.PolicyHub.DefaultPolicies:input_type -> cnspec.policy.v1.DefaultPoliciesReq
+	103, // 276: cnspec.policy.v1.PolicyHub.GetFramework:input_type -> cnspec.policy.v1.Mrn
+	103, // 277: cnspec.policy.v1.PolicyHub.DeleteFramework:input_type -> cnspec.policy.v1.Mrn
+	108, // 278: cnspec.policy.v1.PolicyHub.ListFrameworks:input_type -> cnspec.policy.v1.ListReq
+	111, // 279: cnspec.policy.v1.PolicyResolver.Assign:input_type -> cnspec.policy.v1.PolicyAssignment
+	111, // 280: cnspec.policy.v1.PolicyResolver.Unassign:input_type -> cnspec.policy.v1.PolicyAssignment
+	42,  // 281: cnspec.policy.v1.PolicyResolver.SetProps:input_type -> cnspec.policy.v1.PropsReq
+	114, // 282: cnspec.policy.v1.PolicyResolver.Resolve:input_type -> cnspec.policy.v1.ResolveReq
+	115, // 283: cnspec.policy.v1.PolicyResolver.UpdateAssetJobs:input_type -> cnspec.policy.v1.UpdateAssetJobsReq
+	115, // 284: cnspec.policy.v1.PolicyResolver.ResolveAndUpdateJobs:input_type -> cnspec.policy.v1.UpdateAssetJobsReq
+	103, // 285: cnspec.policy.v1.PolicyResolver.GetResolvedPolicy:input_type -> cnspec.policy.v1.Mrn
+	121, // 286: cnspec.policy.v1.PolicyResolver.SubmitExceptions:input_type -> cnspec.policy.v1.SubmitExceptionsReq
+	123, // 287: cnspec.policy.v1.PolicyResolver.StoreResults:input_type -> cnspec.policy.v1.StoreResultsReq
+	124, // 288: cnspec.policy.v1.PolicyResolver.ReportAssetScanFailed:input_type -> cnspec.policy.v1.ReportAssetScanFailedReq
+	125, // 289: cnspec.policy.v1.PolicyResolver.ReportAssetActivityStarted:input_type -> cnspec.policy.v1.ReportAssetActivityStartedReq
+	127, // 290: cnspec.policy.v1.PolicyResolver.GetUploadURL:input_type -> cnspec.policy.v1.GetUploadURLReq
+	130, // 291: cnspec.policy.v1.PolicyResolver.ReportUploadCompleted:input_type -> cnspec.policy.v1.ReportUploadCompletedReq
+	134, // 292: cnspec.policy.v1.PolicyResolver.GetDownloadURL:input_type -> cnspec.policy.v1.GetDownloadURLReq
+	131, // 293: cnspec.policy.v1.PolicyResolver.GetUploadVulnResult:input_type -> cnspec.policy.v1.GetUploadVulnResultReq
+	139, // 294: cnspec.policy.v1.PolicyResolver.GetReport:input_type -> cnspec.policy.v1.EntityScoreReq
+	139, // 295: cnspec.policy.v1.PolicyResolver.GetFrameworkReport:input_type -> cnspec.policy.v1.EntityScoreReq
+	139, // 296: cnspec.policy.v1.PolicyResolver.GetScore:input_type -> cnspec.policy.v1.EntityScoreReq
+	210, // 297: cnspec.policy.v1.PolicyResolver.GetResourcesData:input_type -> mql.providers.v1.recording.EntityResourcesReq
+	140, // 298: cnspec.policy.v1.PolicyResolver.SynchronizeAssets:input_type -> cnspec.policy.v1.SynchronizeAssetsReq
+	149, // 299: cnspec.policy.v1.PolicyResolver.PurgeAssets:input_type -> cnspec.policy.v1.PurgeAssetsRequest
+	152, // 300: cnspec.policy.v1.PolicyResolver.RefreshAssetScores:input_type -> cnspec.policy.v1.RefreshAssetScoresRequest
+	147, // 301: cnspec.policy.v1.PolicyResolver.GetScanParameters:input_type -> cnspec.policy.v1.GetScanParametersReq
+	144, // 302: cnspec.policy.v1.PolicyResolver.ClaimAssets:input_type -> cnspec.policy.v1.ClaimAssetsReq
+	102, // 303: cnspec.policy.v1.PolicyHub.SetBundle:output_type -> cnspec.policy.v1.Empty
+	102, // 304: cnspec.policy.v1.PolicyHub.ValidateBundle:output_type -> cnspec.policy.v1.Empty
+	50,  // 305: cnspec.policy.v1.PolicyHub.GetBundle:output_type -> cnspec.policy.v1.Bundle
+	46,  // 306: cnspec.policy.v1.PolicyHub.GetPolicy:output_type -> cnspec.policy.v1.Policy
+	102, // 307: cnspec.policy.v1.PolicyHub.DeletePolicy:output_type -> cnspec.policy.v1.Empty
+	104, // 308: cnspec.policy.v1.PolicyHub.GetPolicyFilters:output_type -> cnspec.policy.v1.Mqueries
+	106, // 309: cnspec.policy.v1.PolicyHub.GetPolicyFiltersV2:output_type -> cnspec.policy.v1.GetPolicyFiltersV2Resp
+	47,  // 310: cnspec.policy.v1.PolicyHub.List:output_type -> cnspec.policy.v1.Policies
+	110, // 311: cnspec.policy.v1.PolicyHub.DefaultPolicies:output_type -> cnspec.policy.v1.URLs
+	66,  // 312: cnspec.policy.v1.PolicyHub.GetFramework:output_type -> cnspec.policy.v1.Framework
+	102, // 313: cnspec.policy.v1.PolicyHub.DeleteFramework:output_type -> cnspec.policy.v1.Empty
+	67,  // 314: cnspec.policy.v1.PolicyHub.ListFrameworks:output_type -> cnspec.policy.v1.Frameworks
+	102, // 315: cnspec.policy.v1.PolicyResolver.Assign:output_type -> cnspec.policy.v1.Empty
+	102, // 316: cnspec.policy.v1.PolicyResolver.Unassign:output_type -> cnspec.policy.v1.Empty
+	102, // 317: cnspec.policy.v1.PolicyResolver.SetProps:output_type -> cnspec.policy.v1.Empty
+	77,  // 318: cnspec.policy.v1.PolicyResolver.Resolve:output_type -> cnspec.policy.v1.ResolvedPolicy
+	102, // 319: cnspec.policy.v1.PolicyResolver.UpdateAssetJobs:output_type -> cnspec.policy.v1.Empty
+	77,  // 320: cnspec.policy.v1.PolicyResolver.ResolveAndUpdateJobs:output_type -> cnspec.policy.v1.ResolvedPolicy
+	77,  // 321: cnspec.policy.v1.PolicyResolver.GetResolvedPolicy:output_type -> cnspec.policy.v1.ResolvedPolicy
+	122, // 322: cnspec.policy.v1.PolicyResolver.SubmitExceptions:output_type -> cnspec.policy.v1.SubmitExceptionsResp
+	102, // 323: cnspec.policy.v1.PolicyResolver.StoreResults:output_type -> cnspec.policy.v1.Empty
+	102, // 324: cnspec.policy.v1.PolicyResolver.ReportAssetScanFailed:output_type -> cnspec.policy.v1.Empty
+	126, // 325: cnspec.policy.v1.PolicyResolver.ReportAssetActivityStarted:output_type -> cnspec.policy.v1.ReportAssetActivityStartedResp
+	128, // 326: cnspec.policy.v1.PolicyResolver.GetUploadURL:output_type -> cnspec.policy.v1.GetUploadURLResp
+	102, // 327: cnspec.policy.v1.PolicyResolver.ReportUploadCompleted:output_type -> cnspec.policy.v1.Empty
+	135, // 328: cnspec.policy.v1.PolicyResolver.GetDownloadURL:output_type -> cnspec.policy.v1.GetDownloadURLResp
+	132, // 329: cnspec.policy.v1.PolicyResolver.GetUploadVulnResult:output_type -> cnspec.policy.v1.GetUploadVulnResultResp
+	85,  // 330: cnspec.policy.v1.PolicyResolver.GetReport:output_type -> cnspec.policy.v1.Report
+	88,  // 331: cnspec.policy.v1.PolicyResolver.GetFrameworkReport:output_type -> cnspec.policy.v1.FrameworkReport
+	85,  // 332: cnspec.policy.v1.PolicyResolver.GetScore:output_type -> cnspec.policy.v1.Report
+	211, // 333: cnspec.policy.v1.PolicyResolver.GetResourcesData:output_type -> mql.providers.v1.recording.EntityResourcesRes
+	143, // 334: cnspec.policy.v1.PolicyResolver.SynchronizeAssets:output_type -> cnspec.policy.v1.SynchronizeAssetsResp
+	151, // 335: cnspec.policy.v1.PolicyResolver.PurgeAssets:output_type -> cnspec.policy.v1.PurgeAssetsConfirmation
+	153, // 336: cnspec.policy.v1.PolicyResolver.RefreshAssetScores:output_type -> cnspec.policy.v1.RefreshAssetScoresResponse
+	148, // 337: cnspec.policy.v1.PolicyResolver.GetScanParameters:output_type -> cnspec.policy.v1.ScanParameters
+	146, // 338: cnspec.policy.v1.PolicyResolver.ClaimAssets:output_type -> cnspec.policy.v1.ClaimAssetsResp
+	303, // [303:339] is the sub-list for method output_type
+	267, // [267:303] is the sub-list for method input_type
+	267, // [267:267] is the sub-list for extension type_name
+	267, // [267:267] is the sub-list for extension extendee
+	0,   // [0:267] is the sub-list for field type_name
 }
 
 func init() { file_cnspec_policy_proto_init() }
@@ -12317,10 +13765,10 @@ func file_cnspec_policy_proto_init() {
 	if File_cnspec_policy_proto != nil {
 		return
 	}
-	file_cnspec_policy_proto_msgTypes[11].OneofWrappers = []any{}
-	file_cnspec_policy_proto_msgTypes[14].OneofWrappers = []any{}
-	file_cnspec_policy_proto_msgTypes[19].OneofWrappers = []any{}
-	file_cnspec_policy_proto_msgTypes[105].OneofWrappers = []any{
+	file_cnspec_policy_proto_msgTypes[15].OneofWrappers = []any{}
+	file_cnspec_policy_proto_msgTypes[18].OneofWrappers = []any{}
+	file_cnspec_policy_proto_msgTypes[23].OneofWrappers = []any{}
+	file_cnspec_policy_proto_msgTypes[115].OneofWrappers = []any{
 		(*Metric_IntValue)(nil),
 		(*Metric_DoubleValue)(nil),
 		(*Metric_BoolValue)(nil),
@@ -12331,8 +13779,8 @@ func file_cnspec_policy_proto_init() {
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_cnspec_policy_proto_rawDesc), len(file_cnspec_policy_proto_rawDesc)),
-			NumEnums:      20,
-			NumMessages:   162,
+			NumEnums:      23,
+			NumMessages:   177,
 			NumExtensions: 0,
 			NumServices:   2,
 		},
